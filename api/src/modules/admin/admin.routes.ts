@@ -12,6 +12,8 @@ import { getTimesheetById } from '../timesheets/timesheets.repository';
 import { serviceCtx } from '../timesheets/timesheets.routes';
 import { timesheetPdf } from '../timesheets/timesheets.service';
 import * as svc from './admin.service';
+import { searchCompanies } from './companies.service';
+import { COMPANY_SOURCE } from '../../../../shared/entreprises';
 
 /** Back-office Orkidea (rôle admin). */
 export const adminRoutes = newRouter();
@@ -293,6 +295,19 @@ function clientWrite(db: D1Database, id: string, cl: Client, insert: boolean): D
         )
         .bind(...values, id);
 }
+
+adminRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/companies',
+    tags: ['Admin'],
+    summary: 'Recherche d’une entreprise dans les données publiques (Sirene, RNE)',
+    description: `Interroge ${COMPANY_SOURCE}. Par nom, SIREN ou SIRET ; 8 résultats au plus.`,
+    request: { query: z.object({ q: z.string().trim().min(3, 'Au moins 3 caractères').max(120) }) },
+    responses: { 200: ok('Entreprises trouvées') },
+  }),
+  async (c) => c.json(await searchCompanies(c.req.valid('query').q), 200),
+);
 
 adminRoutes.openapi(
   createRoute({ method: 'get', path: '/clients', tags: ['Admin'], summary: 'Clients', responses: { 200: ok('Liste') } }),

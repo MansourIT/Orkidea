@@ -189,6 +189,7 @@ Dans le dépôt du site Astro (**hors de ce dépôt**), ajouter un lien « Espac
 | Purge | tâche planifiée quotidienne (3 h 17 UTC) : sessions et liens de connexion expirés. |
 | Limitation de débit | 10 demandes de lien / minute / IP (binding `LOGIN_LIMITER`), au plus 3 liens valides en attente par compte. |
 | Relance d'un valideur | *Administration → CRA du mois → Relancer* (nouveau lien, l'ancien est invalidé). |
+| Recherche d’entreprises | *Clients → Nouveau client → Rechercher l’entreprise* : le Worker interroge l’[API Recherche d’entreprises](https://recherche-entreprises.api.gouv.fr) (DINUM, INSEE Sirene + RNE, Licence Ouverte, sans clé, ~7 requêtes/s). Seul le texte saisi est transmis ; réponses mises en cache 1 h. Le n° de TVA est calculé depuis le SIREN (à vérifier sur VIES). Les entreprises non diffusibles n’y figurent pas. |
 | RGPD | données au repos dans l'UE (D1 `eu`, Brevo) ; tenir à jour le registre des traitements (consultants, valideurs clients) et les DPA Cloudflare / Brevo ; durée de conservation des CRA à fixer avec l'expert-comptable (pièces de paie / facturation). |
 
 ## Référence technique
