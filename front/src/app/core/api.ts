@@ -28,6 +28,7 @@ import type {
   User,
 } from '@shared/types';
 import type { CompanySettings } from '@shared/company';
+import type { CompanyLookup } from '@shared/entreprises';
 import type { InvoiceLine, InvoiceSettings } from '@shared/factures';
 import type { AppSettings, MissionCalendarOverrides } from '@shared/settings';
 
@@ -100,6 +101,8 @@ export class Api {
   users = () => this.get<AdminUser[]>('/api/admin/users');
   createUser = (body: { email: string; name: string; role: 'consultant' | 'admin'; qualification?: string | null }) => this.send<{ id: string }>('POST', '/api/admin/users', body);
   updateUser = (id: string, body: Partial<Omit<AdminUser, 'id'>>) => this.send<AdminUser>('PATCH', `/api/admin/users/${id}`, body);
+  /** Recherche dans les données publiques des entreprises (Sirene, RNE), via l'API. */
+  searchCompanies = (q: string) => this.get<CompanyLookup[]>('/api/admin/companies', { q });
   clients = () => this.get<Client[]>('/api/admin/clients');
   createClient = (body: ClientInput) => this.send<{ id: string }>('POST', '/api/admin/clients', body);
   updateClient = (id: string, body: Partial<ClientInput>) => this.send<Client>('PATCH', `/api/admin/clients/${id}`, body);

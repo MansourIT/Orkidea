@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideIcons } from '@ng-icons/core';
 import { DEFAULT_COMPANY } from '@shared/company';
+import { toCompanyLookup } from '@shared/entreprises';
+import { SAMPLE_RESULT } from '@shared/entreprises.fixture';
 import type { Client, Mission } from '@shared/types';
 import { APP_ICONS } from '../../ui/icons';
 import { ContractReadiness } from './contract-readiness';
@@ -70,6 +72,53 @@ describe('Données des contrats', () => {
     req.flush({ ...CLIENT, ...req.request.body });
     await tick();
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('nouveau client : recherche dans les registres publics et fiche pré-remplie', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      setup();
+      const f = TestBed.createComponent(ClientDrawer);
+      await f.whenStable();
+      const el = f.nativeElement as HTMLElement;
+      type(el, 'cl-search', 'el');
+      vi.advanceTimersByTime(400);
+      http.expectNone('/api/admin/companies');
+
+      type(el, 'cl-search', 'electr');
+      type(el, 'cl-search', '552 081 317');
+      vi.advanceTimersByTime(400);
+      const req = http.expectOne((r) => r.url === '/api/admin/companies');
+      expect(req.request.params.get('q')).toBe('552081317');
+      req.flush([toCompanyLookup(SAMPLE_RESULT)]);
+      vi.useRealTimers();
+      await f.whenStable();
+      expect(el.textContent).toContain('SIREN 552 081 317 · 22-30 AVENUE DE WAGRAM 75008 PARIS');
+
+      button(el, 'ELECTRICITE DE FRANCE').click();
+      await f.whenStable();
+      expect(el.textContent).toContain('Fiche complétée avec ELECTRICITE DE FRANCE');
+      button(el, 'Créer le client').click();
+      const save = http.expectOne({ method: 'POST', url: '/api/admin/clients' });
+      expect(save.request.body).toEqual({
+        name: 'ELECTRICITE DE FRANCE', siret: '55208131766522', address: '22-30 AVENUE DE WAGRAM', postalCode: '75008', city: 'PARIS',
+        representativeName: 'Jean-Pierre de la Fontaine', representativeRole: 'Président-directeur général', contractEmail: null, vatNumber: 'FR03552081317', invoiceEmail: null,
+      });
+      save.flush({ id: 'c9' });
+      await tick();
+      expect(close).toHaveBeenCalledWith(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fiche existante : le signataire déjà saisi est conservé', async () => {
+    setup({ ...CLIENT, representativeName: 'Sophie Bernard', representativeRole: 'DAF' });
+    const f = TestBed.createComponent(ClientDrawer);
+    await f.whenStable();
+    f.componentInstance['pick'](toCompanyLookup(SAMPLE_RESULT)!);
+    const v = f.componentInstance['form'].getRawValue();
+    expect(v).toMatchObject({ name: 'ELECTRICITE DE FRANCE', city: 'PARIS', representativeName: 'Sophie Bernard', representativeRole: 'DAF' });
   });
 
   it('formulaire de mission : section contrat de prestation, délai de paiement plafonné', async () => {
