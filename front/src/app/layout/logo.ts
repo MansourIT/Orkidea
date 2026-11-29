@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** Logo Orkidea (fichier src/assets/logo.svg, à remplacer par le logo définitif). */
+/** Logo officiel Orkidea (src/assets/logo.svg, repris de orkidea.fr, variante pour fond clair). */
 @Component({
   selector: 'app-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,
