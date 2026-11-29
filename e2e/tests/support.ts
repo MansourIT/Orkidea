@@ -51,13 +51,13 @@ export function datesBetween(from: string, to: string): string[] {
 
 export const cell = (page: Page, date: string) => page.locator(`[data-date="${date}"]`);
 
-/** Sélectionne une carte d'activité comme pinceau, avec ou sans « Partiel ». */
-export async function selectBrush(page: Page, name: string, partial = false): Promise<void> {
+/** Choisit la quantité par clic (Journée / ½ journée) puis sélectionne l'activité comme pinceau. */
+export async function selectBrush(page: Page, name: string, half = false): Promise<void> {
+  const qty = page.getByRole('group', { name: 'Quantité posée par clic' }).getByRole('button', { name: half ? '½ journée' : 'Journée', exact: true });
+  await qty.click();
+  await expect(qty).toHaveAttribute('aria-pressed', 'true');
   const button = page.getByRole('button', { name: `Pinceau : ${name}`, exact: true });
-  const card = button.locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
-  const box = card.getByRole('checkbox', { name: 'Partiel' });
-  if ((await box.isChecked()) !== partial) await box.setChecked(partial);
-  await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
 }
 

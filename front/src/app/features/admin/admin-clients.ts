@@ -29,7 +29,7 @@ export function missingClientFields(c: Client): string[] {
   template: `
     <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 class="text-lg font-semibold">Clients</h2>
+        <h2 class="sr-only">Liste des clients</h2>
         <p class="text-sm text-ink-soft">Coordonnées et signataire, repris dans les contrats de prestation.</p>
       </div>
       <button type="button" class="btn-primary" (click)="open(null)"><ng-icon name="lucidePlus" size="16" aria-hidden="true" /> Nouveau client</button>

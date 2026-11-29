@@ -48,9 +48,8 @@ describe('TimesheetStore', () => {
     expect(store.dirty()).toBe(false);
   });
 
-  it('Partiel : deux demi-journées sur un même jour, total ≤ 1', () => {
-    store.setPartial('a-alpha-dev', true);
-    store.setPartial('abs-cp', true);
+  it('½ journée : deux demi-journées sur un même jour, total ≤ 1', () => {
+    store.half.set(true);
     store.select('a-alpha-dev');
     store.applyAt('2026-11-04');
     store.select('abs-cp');
@@ -59,6 +58,7 @@ describe('TimesheetStore', () => {
       ['a-alpha-dev', 0.5],
       ['abs-cp', 0.5],
     ]);
+    store.half.set(false);
     store.select('a-beta-doc'); // 1 jour : remplace
     store.applyAt('2026-11-04');
     expect(day('2026-11-04')).toEqual([{ date: '2026-11-04', activityId: 'a-beta-doc', quantity: 1 }]);
@@ -96,11 +96,10 @@ describe('TimesheetStore', () => {
   });
 
   it('gomme et suppression ligne par ligne', () => {
-    store.setPartial('a-alpha-dev', true);
+    store.half.set(true);
     store.select('a-alpha-dev');
     store.applyAt('2026-11-16');
     store.select('a-beta-doc');
-    store.setPartial('a-beta-doc', true);
     store.applyAt('2026-11-16');
     store.removeEntry('2026-11-16', 'a-alpha-dev');
     expect(day('2026-11-16').map((e) => e.activityId)).toEqual(['a-beta-doc']);

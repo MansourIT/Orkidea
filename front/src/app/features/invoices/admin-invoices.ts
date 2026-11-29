@@ -24,7 +24,7 @@ type Filter = 'TOUTES' | 'BROUILLON' | 'A_ENVOYER' | 'ATTENTE' | 'RETARD' | 'PAY
   template: `
     <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 class="text-lg font-semibold">Factures</h2>
+        <h2 class="sr-only">Factures et avoirs</h2>
         <p class="text-sm text-ink-soft">Générées depuis les CRA validés : jours × TJM, astreintes et interventions.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">

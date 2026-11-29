@@ -39,28 +39,40 @@ export const routes: Routes = [
       },
       { path: 'tableau-de-bord', title: T('Tableau de bord'), loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage) },
       {
-        path: 'admin/modeles/:id',
-        title: T('Modèle de contrat'),
+        path: 'admin',
         canActivate: [adminGuard],
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () => import('./features/contracts/template-editor-page').then((m) => m.TemplateEditorPage),
+        loadComponent: () => import('./features/admin/admin-layout').then((m) => m.AdminLayout),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: T('Administration'),
+            canDeactivate: [unsavedChangesGuard],
+            // Changer d'onglet (?onglet=…) repasse par la garde : paramètres non enregistrés → confirmation.
+            runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+            loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage),
+          },
+          {
+            path: 'modeles/:id',
+            title: T('Modèle de contrat'),
+            canDeactivate: [unsavedChangesGuard],
+            loadComponent: () => import('./features/contracts/template-editor-page').then((m) => m.TemplateEditorPage),
+          },
+          {
+            path: 'contrats/:id',
+            title: T('Contrat de prestation'),
+            canDeactivate: [unsavedChangesGuard],
+            loadComponent: () => import('./features/contracts/contract-page').then((m) => m.ContractPage),
+          },
+          {
+            path: 'factures/:id',
+            title: T('Facture'),
+            canDeactivate: [unsavedChangesGuard],
+            data: { recreateOnParamChange: true }, // avoir ↔ facture d'origine : nouvelle instance
+            loadComponent: () => import('./features/invoices/invoice-page').then((m) => m.InvoicePage),
+          },
+        ],
       },
-      {
-        path: 'admin/contrats/:id',
-        title: T('Contrat de prestation'),
-        canActivate: [adminGuard],
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () => import('./features/contracts/contract-page').then((m) => m.ContractPage),
-      },
-      {
-        path: 'admin/factures/:id',
-        title: T('Facture'),
-        canActivate: [adminGuard],
-        canDeactivate: [unsavedChangesGuard],
-        data: { recreateOnParamChange: true }, // avoir ↔ facture d'origine : nouvelle instance
-        loadComponent: () => import('./features/invoices/invoice-page').then((m) => m.InvoicePage),
-      },
-      { path: 'admin', title: T('Administration'), canActivate: [adminGuard], canDeactivate: [unsavedChangesGuard], loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage) },
     ],
   },
   { path: '**', redirectTo: '' },

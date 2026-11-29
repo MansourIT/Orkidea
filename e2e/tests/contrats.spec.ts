@@ -104,7 +104,7 @@ test.describe('Contrats générés', () => {
     expect((await download).suggestedFilename()).toBe(`${number}.pdf`);
 
     // Suivi depuis la liste : compteurs, panneau, envoi puis dépôt du PDF signé.
-    await page.getByRole('link', { name: 'Contrats', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Contrats' }).click();
     const toSend = page.getByRole('button', { name: /À envoyer/ });
     await expect(toSend).toContainText('1');
     await toSend.click();
