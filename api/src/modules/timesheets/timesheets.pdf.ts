@@ -4,8 +4,8 @@ import { STATUS_LABELS } from '../../../../shared/types';
 import { monthDays, type HolidayRegion } from '../../../../shared/holidays';
 import { formatMinutes, interventionMinutes, onCallTotals } from '../../../../shared/astreintes';
 
-const ORCHID = rgb(0.486, 0.361, 0.749); // #7C5CBF
-const INK = rgb(0.106, 0.137, 0.251); // #1B2340
+const ORCHID = rgb(0.42, 0.176, 0.482); // #6B2D7B (charte)
+const INK = rgb(0.106, 0.122, 0.231); // #1B1F3B
 const GREY = rgb(0.45, 0.47, 0.52);
 const LINE = rgb(0.88, 0.89, 0.92);
 

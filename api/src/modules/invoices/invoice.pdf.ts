@@ -2,8 +2,8 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf
 import { formatCents, lineTotal, monthLabel, type InvoiceKind, type InvoiceLine } from '../../../../shared/factures';
 import { pdfSafe } from '../contracts/contract.pdf';
 
-const ORCHID = rgb(0.486, 0.361, 0.749);
-const INK = rgb(0.106, 0.137, 0.251);
+const ORCHID = rgb(0.42, 0.176, 0.482); // #6B2D7B (charte)
+const INK = rgb(0.106, 0.122, 0.231); // #1B1F3B
 const GREY = rgb(0.42, 0.45, 0.5);
 const LINE = rgb(0.86, 0.87, 0.9);
 const W = 595.28;

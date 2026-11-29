@@ -1,29 +1,42 @@
 @import 'tailwindcss';
 @import '@angular/cdk/overlay-prebuilt.css';
+/* Polices de la charte, servies par l'application (CSP font-src 'self', aucun appel à Google Fonts). */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/sora';
 
-/* Charte Orkidea */
+/*
+ * Charte Orkidea (design system « Orkidea ») : orchidée #6B2D7B, encre #1B1F3B, ambre #E8A33D en touches (≤ 10 %),
+ * fonds #F6F3F7. Titres en Sora, texte en Inter. L'ambre n'est jamais une couleur de texte sur fond clair.
+ */
 @theme {
-  --color-orchid: #7c5cbf;
-  --color-orchid-50: #f6f2fc;
-  --color-orchid-100: #ece4f8;
-  --color-orchid-200: #d9cbf1;
-  --color-orchid-600: #6b4bae;
-  --color-orchid-700: #5a3d96;
-  --color-ink: #1b2340;
-  --color-ink-soft: #5b6275;
-  --color-amber: #f2a93b;
-  --color-amber-50: #fef6ea;
-  --color-canvas: #f5f6fa;
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-orchid: #6b2d7b;
+  --color-orchid-50: #fcf1ff;
+  --color-orchid-100: #f8ddff;
+  --color-orchid-200: #f0baff;
+  --color-orchid-300: #d693e9;
+  --color-orchid-500: #9354a4;
+  --color-orchid-600: #5a1d6a;
+  --color-orchid-700: #4f0d5e;
+  --color-ink: #1b1f3b;
+  --color-ink-soft: #615667;
+  --color-amber: #e8a33d;
+  --color-amber-50: #fff3e5;
+  --color-canvas: #f6f3f7;
+  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Sora Variable', Sora, 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--color-orchid);
+    outline: 2px solid var(--color-orchid-500);
     outline-offset: 2px;
   }
   h1, h2, h3 {
     color: var(--color-ink);
+  }
+  h1, h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
   }
 }
 
@@ -74,7 +87,7 @@
 
 /* Jour non ouvré rendu saisissable par la mission du pinceau actif */
 .cell-hatched {
-  background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(124 92 191 / 0.08) 6px 12px);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(107 45 123 / 0.08) 6px 12px);
 }
 
 

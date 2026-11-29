@@ -45,7 +45,7 @@ type Action = 'h2' | 'article' | 'bold' | 'italic' | 'list' | 'if' | 'pageBreak'
     :host ::ng-deep .tok-block { color: #8a5300; background: #fef3e2; border-radius: 3px; }
     :host ::ng-deep .tok-special { color: #0f766e; background: #ccfbf1; border-radius: 3px; }
     :host ::ng-deep .tok-bad { color: #a2331f; background: #fdecea; border-radius: 3px; text-decoration: underline wavy #e46134; }
-    :host ::ng-deep .tok-heading { font-weight: 700; color: #1b2340; }
+    :host ::ng-deep .tok-heading { font-weight: 700; color: #1b1f3b; }
   `,
   template: `
     <div class="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-white px-2 py-1.5" role="toolbar" aria-label="Mise en forme">
