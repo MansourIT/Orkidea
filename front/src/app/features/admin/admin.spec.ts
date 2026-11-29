@@ -80,11 +80,11 @@ describe('Administration', () => {
     http.expectNone('/api/admin/missions/m1');
   });
 
-  it('onglets : ?onglet=parametres affiche les paramètres', async () => {
+  it('section : ?onglet=parametres affiche les paramètres', async () => {
     const f = TestBed.createComponent(AdminPage);
     f.componentRef.setInput('onglet', 'parametres');
     await f.whenStable();
-    expect((f.nativeElement as HTMLElement).querySelector('[aria-selected="true"]')?.textContent).toContain('Paramètres');
+    expect((f.nativeElement as HTMLElement).querySelector('h1')?.textContent).toBe('Paramètres');
     http.expectOne('/api/admin/settings').flush(DEFAULT_SETTINGS);
   });
 });

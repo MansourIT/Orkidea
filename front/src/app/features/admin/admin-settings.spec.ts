@@ -124,7 +124,7 @@ describe('Paramètres', () => {
     http.expectNone({ method: 'PUT' });
   });
 
-  it('changer d’onglet avec des paramètres non enregistrés : confirmation', async () => {
+  it('changer de section avec des paramètres non enregistrés : confirmation', async () => {
     const f = TestBed.createComponent(AdminPage);
     f.componentRef.setInput('onglet', 'parametres');
     await f.whenStable();
@@ -139,9 +139,10 @@ describe('Paramètres', () => {
     el.querySelector<HTMLButtonElement>('button[aria-label="Autoriser la soumission des mois futurs"]')!.click();
     await f.whenStable();
     const ask = vi.spyOn(TestBed.inject(Confirm), 'ask').mockResolvedValue(false);
-    await f.componentInstance.select('missions');
+    // La garde de la route appelle confirmLeave() à chaque changement de section (?onglet=…).
+    expect(await f.componentInstance.confirmLeave()).toBe(false);
     expect(ask).toHaveBeenCalled();
-    expect(el.querySelector('[aria-selected="true"]')?.textContent).toContain('Paramètres');
+    expect(el.querySelector('h1')?.textContent).toBe('Paramètres');
   });
 
   it('fiche société : contrôle du SIRET, exemple de numéro, enregistrement séparé', async () => {

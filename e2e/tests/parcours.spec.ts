@@ -180,7 +180,7 @@ test.describe.serial('Cycle de vie d’un CRA', () => {
     await admin.getByRole('alertdialog').getByRole('button', { name: 'Enregistrer' }).click();
     await expect(admin.getByText('Payée', { exact: true }).first()).toBeVisible();
 
-    await admin.getByRole('link', { name: 'Factures' }).click();
+    await admin.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Factures' }).click();
     await expect(admin.getByRole('row').filter({ hasText: 'FA-' })).toContainText('Payée');
   });
 });

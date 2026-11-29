@@ -51,7 +51,7 @@ const same = (a: AppSettings, b: AppSettings) =>
       @let s = draft()!;
       <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 class="text-lg font-semibold">Paramètres</h2>
+          <h2 class="sr-only">Réglages</h2>
           <p class="text-sm text-ink-soft">Règles appliquées par défaut à tous les consultants. Chaque mission peut adapter les règles de calendrier.</p>
         </div>
         <button type="button" class="btn-ghost text-xs" (click)="resetDefaults()" [disabled]="isDefault()">
