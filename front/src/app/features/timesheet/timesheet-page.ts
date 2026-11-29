@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 import { addMonths, monthName } from '@shared/dates';
-import { formatDays, monthTitle } from '../../core/format';
+import { monthTitle } from '../../core/format';
 import type { HasUnsavedChanges } from '../../core/unsaved-changes.guard';
 import { Api } from '../../core/api';
 import { Confirm } from '../../ui/confirm-dialog';
@@ -21,7 +22,7 @@ type View = 'calendrier' | 'tableau';
   imports: [RouterLink, NgIcon, StatusBadge, ActivityPanel, CalendarGrid, StatusBanners, TableView],
   providers: [TimesheetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)', '(document:keydown.escape)': 'onEscape($event)' },
   template: `
     <!-- En-tête -->
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -92,7 +93,7 @@ type View = 'calendrier' | 'tableau';
         <app-status-banners class="mt-5" />
 
         <div class="mt-5 grid gap-5 lg:grid-cols-[17rem_1fr] lg:items-start">
-          <app-activity-panel />
+          <app-activity-panel class="lg:sticky lg:top-4" />
 
           <section class="card min-w-0 p-4 sm:p-6" aria-labelledby="saisie-titre">
             <h2 id="saisie-titre" class="mb-4 text-lg font-semibold">Mode de saisie</h2>
@@ -111,20 +112,35 @@ type View = 'calendrier' | 'tableau';
                 @if (store.editable()) { Cliquez sur une case pour faire défiler vide → ½ → 1, ou tapez 1, 5 (½) ou 0 au clavier. } @else { Lecture seule. }
               </p>
             } @else {
-            <div class="my-4 flex min-h-9 flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-ink-soft" aria-live="polite">
-                @switch (brushKind()) {
-                  @case ('activity') {
-                    Pinceau : <span class="font-semibold text-ink">{{ brushName() }}</span> ({{ brushQty() }}) – cliquez ou glissez sur les jours.
-                  }
-                  @case ('eraser') { Gomme active : cliquez ou glissez sur les jours à vider. }
-                  @default {
-                    @if (store.editable()) { Aucun pinceau : cliquez sur un jour pour voir son détail. }
-                  }
+            <div class="my-4 flex min-h-11 flex-wrap items-center gap-2">
+              @switch (brushKind()) {
+                @case ('activity') {
+                  <div class="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-orchid-50 py-1.5 pr-1.5 pl-3 text-sm text-orchid-700" role="status" aria-live="polite">
+                    <span class="h-3 w-3 shrink-0 rounded-full" [style.background]="brushColor()" aria-hidden="true"></span>
+                    <span class="sr-only">Pinceau :</span>
+                    <span class="shrink-0 font-mono text-xs font-semibold">{{ brushCode() }}</span>
+                    <span class="min-w-0 truncate font-semibold">{{ brushName() }}</span>
+                    <span class="hidden shrink-0 text-ink-soft sm:inline">· {{ brushQty() }} par clic</span>
+                    <button type="button" class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-orchid-200 bg-white px-2 py-1 text-xs font-medium hover:bg-orchid-50" (click)="store.clearBrush()" aria-label="Désélectionner l’activité (Échap)">
+                      <ng-icon name="lucideX" size="14" aria-hidden="true" /> Échap
+                    </button>
+                  </div>
                 }
-              </p>
+                @case ('eraser') {
+                  <div class="flex min-w-0 flex-1 items-center gap-2 rounded-lg bg-red-50 py-1.5 pr-1.5 pl-3 text-sm text-red-800" role="status" aria-live="polite">
+                    <span class="font-semibold">Gomme active</span>
+                    <span class="hidden sm:inline">: cliquez ou glissez sur les jours à vider.</span>
+                    <button type="button" class="ml-auto shrink-0 rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-medium hover:bg-red-50" (click)="store.clearBrush()">Terminer</button>
+                  </div>
+                }
+                @default {
+                  <p class="flex-1 text-xs text-ink-soft" aria-live="polite">
+                    @if (store.editable()) { Choisissez une activité, puis cliquez ou glissez sur les jours. Sans activité, un clic ouvre le détail du jour. }
+                  </p>
+                }
+              }
               @if (store.editable()) {
-                <button type="button" class="btn-secondary px-3 py-1.5" [class.!border-orchid]="store.selectedId() === 'gomme'" [class.!bg-orchid-50]="store.selectedId() === 'gomme'" [attr.aria-pressed]="store.selectedId() === 'gomme'" (click)="store.select('gomme')">
+                <button type="button" class="btn-secondary px-3 py-1.5" [class.!border-red-300]="store.selectedId() === 'gomme'" [class.!bg-red-50]="store.selectedId() === 'gomme'" [attr.aria-pressed]="store.selectedId() === 'gomme'" (click)="store.select('gomme')">
                   <ng-icon name="lucideEraser" size="16" aria-hidden="true" /> Gomme
                 </button>
               }
@@ -170,6 +186,7 @@ export class TimesheetPage implements HasUnsavedChanges {
   protected readonly store = inject(TimesheetStore);
   private readonly api = inject(Api);
   private readonly confirm = inject(Confirm);
+  private readonly dialog = inject(Dialog);
 
   readonly month = input.required<string>();
   protected readonly view = signal<View>('calendrier');
@@ -185,13 +202,19 @@ export class TimesheetPage implements HasUnsavedChanges {
 
   protected readonly brushKind = computed(() => this.store.brush()?.kind ?? null);
   protected readonly brushName = computed(() => {
-    const b = this.store.brush();
-    return b?.kind === 'activity' ? this.store.activityName(b.activityId) : '';
+    const a = this.brushActivity();
+    return a ? (a.missionLabel ? `${a.label} · ${a.missionLabel}` : a.label) : '';
   });
   protected readonly brushQty = computed(() => {
     const b = this.store.brush();
-    return b?.kind === 'activity' ? formatDays(b.quantity) : '';
+    return b?.kind === 'activity' ? (b.quantity === 0.5 ? '½ journée' : 'journée') : '';
   });
+  private readonly brushActivity = computed(() => {
+    const b = this.store.brush();
+    return b?.kind === 'activity' ? this.store.activityById().get(b.activityId) : undefined;
+  });
+  protected readonly brushCode = computed(() => this.brushActivity()?.code ?? '');
+  protected readonly brushColor = computed(() => this.brushActivity()?.color ?? 'transparent');
 
   constructor() {
     // Chargement à chaque changement de mois (le composant est réutilisé par le routeur).
@@ -244,6 +267,13 @@ export class TimesheetPage implements HasUnsavedChanges {
       cancelLabel: 'Rester',
       tone: 'danger',
     });
+  }
+
+  /** Échap désélectionne le pinceau, sauf dans un champ ou quand une fenêtre (modale du jour…) est ouverte. */
+  onEscape(e: Event): void {
+    const t = e.target as HTMLElement | null;
+    if (this.dialog.openDialogs.length || t?.closest('input, textarea, select, [role="dialog"]')) return;
+    if (this.store.selectedId()) this.store.clearBrush();
   }
 
   onBeforeUnload(e: BeforeUnloadEvent): void {

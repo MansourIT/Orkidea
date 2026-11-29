@@ -56,8 +56,10 @@ export class TimesheetStore {
   private readonly saved = signal(snapshot([], null));
 
   readonly selectedId = signal<string | 'gomme' | null>(null);
-  /** Case « Partiel » par activité (½ jour). */
-  readonly partial = signal<Record<string, boolean>>({});
+  /** Quantité posée par clic : journée entière ou demi-journée (réglage unique de la palette). */
+  readonly half = signal(false);
+  /** Activités récemment choisies (les plus récentes d'abord), mémorisées sur ce navigateur. */
+  readonly recentIds = signal<string[]>(loadRecent());
 
   readonly busy = signal<'enregistrement' | 'soumission' | null>(null);
   /** Erreurs de validation renvoyées par le serveur (422). */
@@ -75,6 +77,27 @@ export class TimesheetStore {
   readonly today = computed(() => this.config()?.today ?? '');
 
   readonly activityById = computed(() => new Map(this.activities().map((a) => [a.id, a])));
+  /** Palette : activités de mission groupées par mission (dans l'ordre choisi), puis les absences. */
+  readonly activityGroups = computed<ActivityGroup[]>(() => {
+    const groups: ActivityGroup[] = [];
+    for (const a of this.workActivities()) {
+      const name = a.missionLabel ?? 'Activités';
+      const g = groups.find((x) => x.name === name);
+      if (g) g.activities.push(a);
+      else groups.push({ name, kind: 'travail', activities: [a] });
+    }
+    const abs = this.absenceActivities();
+    if (abs.length) groups.push({ name: 'Absences', kind: 'absence', activities: abs });
+    return groups;
+  });
+  /** Activités récentes encore disponibles (4 au plus). */
+  readonly recentActivities = computed(() => {
+    const byId = this.activityById();
+    return this.recentIds()
+      .map((id) => byId.get(id))
+      .filter((a): a is Activity => !!a && !a.archived)
+      .slice(0, 4);
+  });
   readonly workActivities = computed(() => this.activities().filter((a) => a.kind === 'travail' && !a.archived));
   readonly absenceActivities = computed(() => this.activities().filter((a) => a.kind === 'absence' && !a.archived));
   /** Activités affichées dans le tableau : actives + archivées encore présentes ce mois-ci. */
@@ -87,7 +110,7 @@ export class TimesheetStore {
     const id = this.selectedId();
     if (id === 'gomme') return { kind: 'eraser' };
     if (!id || !this.activityById().has(id)) return null;
-    return { kind: 'activity', activityId: id, quantity: this.partial()[id] ? 0.5 : 1 };
+    return { kind: 'activity', activityId: id, quantity: this.half() ? 0.5 : 1 };
   });
 
   readonly byDate = computed(() => {
@@ -227,10 +250,15 @@ export class TimesheetStore {
   select(id: string | 'gomme'): void {
     if (!this.editable()) return;
     this.selectedId.update((cur) => (cur === id ? null : id));
+    if (id !== 'gomme' && this.selectedId() === id) {
+      this.recentIds.update((r) => [id, ...r.filter((x) => x !== id)].slice(0, 8));
+      saveRecent(this.recentIds());
+    }
   }
 
-  setPartial(id: string, value: boolean): void {
-    this.partial.update((p) => ({ ...p, [id]: value }));
+  /** Désélectionne l'activité ou la gomme (Échap). */
+  clearBrush(): void {
+    this.selectedId.set(null);
   }
 
   private setDay(date: string, day: Entry[]): void {
@@ -412,3 +440,30 @@ export class TimesheetStore {
 }
 
 export { frDate };
+
+export interface ActivityGroup {
+  name: string;
+  kind: 'travail' | 'absence';
+  activities: Activity[];
+}
+
+const RECENT_KEY = 'orkidea.activites-recentes';
+
+/** Stockage local facultatif : navigation privée ou stockage bloqué → liste vide, sans erreur. */
+function loadRecent(): string[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(RECENT_KEY);
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(ids: string[]): void {
+  try {
+    globalThis.localStorage?.setItem(RECENT_KEY, JSON.stringify(ids));
+  } catch {
+    /* stockage indisponible : la liste reste en mémoire */
+  }
+}
