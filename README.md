@@ -18,6 +18,8 @@ Un seul **Cloudflare Worker** sert le front Angular (assets statiques) et l'API 
 6. [Exploitation](#exploitation)
 7. [Référence technique](#référence-technique)
 
+Évolutions envisagées : [docs/feuille-de-route.md](docs/feuille-de-route.md).
+
 ## Structure
 
 ```
