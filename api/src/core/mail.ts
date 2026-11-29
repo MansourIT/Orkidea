@@ -48,11 +48,11 @@ export function escapeHtml(s: string): string {
 }
 
 export function layout(title: string, body: string): string {
-  return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1B2340">
-  <h2 style="color:#7C5CBF">${escapeHtml(title)}</h2>${body}
+  return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1B1F3B">
+  <h2 style="color:#6B2D7B">${escapeHtml(title)}</h2>${body}
   <p style="color:#888;font-size:12px;margin-top:32px">Orkidea — conseil &amp; portage salarial</p></div>`;
 }
 
 export function button(href: string, label: string): string {
-  return `<p><a href="${escapeHtml(href)}" style="display:inline-block;background:#7C5CBF;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">${escapeHtml(label)}</a></p>`;
+  return `<p><a href="${escapeHtml(href)}" style="display:inline-block;background:#6B2D7B;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">${escapeHtml(label)}</a></p>`;
 }
