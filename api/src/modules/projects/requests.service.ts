@@ -1,4 +1,4 @@
-import { priorityScore, type ProjectRequest, type ProjectRequestInput, type RequestStatus } from '../../../../shared/arbitrage';
+import { priorityScore, type ProjectRequest, type ProjectRequestInput, type RequestAction, type RequestEvent, type RequestStatus } from '../../../../shared/arbitrage';
 import { nowIso } from '../../core/clock';
 import { newId } from '../../core/crypto';
 import { fail } from '../../core/errors';
@@ -12,6 +12,25 @@ const COLUMNS = `r.id, r.title, r.client_id AS clientId, c.name AS client, r.req
 const FROM = 'FROM project_requests r LEFT JOIN clients c ON c.id = r.client_id';
 
 const withScore = (r: Row): ProjectRequest => ({ ...r, score: priorityScore(r.value, r.urgency, r.risk) });
+
+function event(ctx: ProjectCtx, r: { id: string; title: string }, action: RequestAction, note: string | null = null, projectId: string | null = null): D1PreparedStatement {
+  return ctx.db
+    .prepare('INSERT INTO project_request_events (id, request_id, request_title, action, note, project_id, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(newId(), r.id, r.title, action, note, projectId, ctx.userId, nowIso());
+}
+
+/** Historique des arbitrages, du plus récent au plus ancien ; `since` (YYYY-MM-DD) limite la période. */
+export async function history(ctx: ProjectCtx, opts: { since?: string; limit?: number } = {}): Promise<RequestEvent[]> {
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT e.id, e.request_id AS requestId, e.request_title AS requestTitle, e.action, e.note, e.project_id AS projectId, u.name AS actor, e.created_at AS createdAt
+       FROM project_request_events e LEFT JOIN users u ON u.id = e.actor_id
+       WHERE e.created_at >= ? ORDER BY e.created_at DESC, e.rowid DESC LIMIT ?`,
+    )
+    .bind(opts.since ?? '0000', opts.limit ?? 100)
+    .all<RequestEvent>();
+  return results;
+}
 
 /** Demandes, les plus prioritaires d'abord ; les décidées après les ouvertes. */
 export async function listRequests(ctx: ProjectCtx): Promise<ProjectRequest[]> {
@@ -40,6 +59,7 @@ export async function createRequest(ctx: ProjectCtx, input: ProjectRequestInput)
     )
     .bind(id, input.title, input.clientId, input.requester, input.description, input.kind, input.estimatedBudget, input.wishedStart, input.value, input.urgency, input.risk, ctx.userId)
     .run();
+  await event(ctx, { id, title: input.title }, 'CREATION').run();
   return requireRequest(ctx.db, id);
 }
 
@@ -59,6 +79,7 @@ export async function updateRequest(ctx: ProjectCtx, id: string, patch: Partial<
       .prepare(`UPDATE project_requests SET ${keys.map((k) => `${FIELDS[k]} = ?`).join(', ')} WHERE id = ?`)
       .bind(...keys.map((k) => patch[k] ?? null), id)
       .run();
+    await event(ctx, { id, title: patch.title ?? cur.title }, 'MODIFICATION').run();
   }
   return requireRequest(ctx.db, id);
 }
@@ -69,10 +90,13 @@ export async function decideRequest(ctx: ProjectCtx, id: string, status: 'NOUVEL
   if (cur.status === 'ACCEPTEE') throw fail(409, 'Demande déjà acceptée : le projet existe');
   if (status === 'REFUSEE' && !note?.trim()) throw fail(400, 'Motif du refus obligatoire');
   const decided = status === 'REFUSEE';
-  await ctx.db
-    .prepare('UPDATE project_requests SET status = ?, decision_note = ?, decided_at = ?, decided_by = ? WHERE id = ?')
-    .bind(status, note?.trim() || null, decided ? nowIso() : null, decided ? ctx.userId : null, id)
-    .run();
+  const action: RequestAction = status === 'REFUSEE' ? 'REFUS' : status === 'A_L_ETUDE' ? 'ETUDE' : 'REOUVERTURE';
+  await ctx.db.batch([
+    ctx.db
+      .prepare('UPDATE project_requests SET status = ?, decision_note = ?, decided_at = ?, decided_by = ? WHERE id = ?')
+      .bind(status, note?.trim() || null, decided ? nowIso() : null, decided ? ctx.userId : null, id),
+    event(ctx, cur, action, note?.trim() || null),
+  ]);
   return requireRequest(ctx.db, id);
 }
 
@@ -99,6 +123,7 @@ export async function acceptRequest(ctx: ProjectCtx, id: string, dates: { startD
     ctx.db
       .prepare("UPDATE project_requests SET status = 'ACCEPTEE', project_id = ?, decision_note = ?, decided_at = ?, decided_by = ? WHERE id = ?")
       .bind(projectId, note?.trim() || null, now, ctx.userId, id),
+    event(ctx, r, 'ACCEPTATION', note?.trim() || null, projectId),
   ]);
   return { projectId };
 }
@@ -106,5 +131,5 @@ export async function acceptRequest(ctx: ProjectCtx, id: string, dates: { startD
 export async function deleteRequest(ctx: ProjectCtx, id: string): Promise<void> {
   const r = await requireRequest(ctx.db, id);
   if (r.status === 'ACCEPTEE') throw fail(409, 'Demande acceptée : supprimez le projet à la place');
-  await ctx.db.prepare('DELETE FROM project_requests WHERE id = ?').bind(id).run();
+  await ctx.db.batch([ctx.db.prepare('DELETE FROM project_requests WHERE id = ?').bind(id), event(ctx, r, 'SUPPRESSION')]);
 }

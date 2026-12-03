@@ -39,3 +39,11 @@ export function monthDiff(a: string, b: string): number {
 export function todayInParis(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
+
+/** Horodatage ISO (UTC) → date et heure à Paris : « 03/12/2026 11:15 ». */
+export function parisDateTime(iso: string): string {
+  const d = new Date(iso);
+  const date = todayInParis(d).split('-').reverse().join('/');
+  const time = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(d);
+  return `${date} ${time}`;
+}

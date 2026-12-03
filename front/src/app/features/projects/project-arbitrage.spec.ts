@@ -18,6 +18,10 @@ const REQUESTS = [
   req({ id: 'r2', title: 'Intranet', value: 2, risk: 4, score: 30, status: 'A_L_ETUDE' }),
   req({ id: 'r3', title: 'Ancienne', status: 'REFUSEE', decisionNote: 'Hors périmètre', score: 40 }),
 ];
+const HISTORY = [
+  { id: 'e1', requestId: 'r3', requestTitle: 'Ancienne', action: 'REFUS', note: 'Hors périmètre', projectId: null, actor: 'Admin Orkidea', createdAt: '2026-12-02T10:15:00.000Z' },
+  { id: 'e2', requestId: 'r3', requestTitle: 'Ancienne', action: 'CREATION', note: null, projectId: null, actor: 'Admin Orkidea', createdAt: '2026-12-01T09:00:00.000Z' },
+];
 const project = (over: Partial<ProjectSummary>) => ({ id: 'p', name: 'P', status: 'EN_COURS', value: null, risk: null, ...over }) as ProjectSummary;
 const PROJECTS = [project({ id: 'p1', name: 'Data platform', value: 4, risk: 5 }), project({ id: 'p2', name: 'Non évalué' }), project({ id: 'p3', name: 'Clos', status: 'CLOS', value: 5, risk: 1 })];
 
@@ -36,6 +40,7 @@ describe('Arbitrage', () => {
     http.expectOne('/api/admin/project-requests').flush(REQUESTS);
     http.expectOne('/api/admin/projects').flush(PROJECTS);
     http.expectOne('/api/admin/clients').flush([{ id: 'c1', name: 'Client Alpha' }]);
+    http.expectOne((r) => r.url === '/api/admin/project-requests/history').flush(HISTORY);
     await tick();
     await f.whenStable();
     return { f, el: f.nativeElement as HTMLElement };
@@ -68,6 +73,15 @@ describe('Arbitrage', () => {
     r.flush(REQUESTS[0]);
     await tick();
     http.expectOne('/api/admin/project-requests').flush(REQUESTS);
+    http.expectOne((x) => x.url === '/api/admin/project-requests/history').flush(HISTORY);
+  });
+
+  it('historique des arbitrages, du plus récent au plus ancien', async () => {
+    const { el } = await render();
+    const items = [...el.querySelectorAll('section[aria-labelledby="historique-titre"] li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(items[0]).toContain('Refusée : Ancienne – Hors périmètre');
+    expect(items[0]).toContain('02/12/2026 11:15'); // heure de Paris
+    expect(items[1]).toContain('Demande créée : Ancienne');
   });
 
   it('acceptation : dates du projet, puis ouverture du projet créé', async () => {
@@ -97,6 +111,7 @@ describe('Arbitrage', () => {
     r.flush(req({}));
     await tick();
     http.expectOne('/api/admin/project-requests').flush(REQUESTS);
+    http.expectOne((x) => x.url === '/api/admin/project-requests/history').flush(HISTORY);
     await done;
   });
 });

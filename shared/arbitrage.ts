@@ -59,3 +59,25 @@ export function quadrant(value: number, risk: number): Quadrant {
 }
 
 export const isScale = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 5;
+
+export type RequestAction = 'CREATION' | 'MODIFICATION' | 'ETUDE' | 'REFUS' | 'REOUVERTURE' | 'ACCEPTATION' | 'SUPPRESSION';
+export const REQUEST_ACTION_LABELS: Record<RequestAction, string> = {
+  CREATION: 'Demande créée',
+  MODIFICATION: 'Demande modifiée',
+  ETUDE: 'Mise à l’étude',
+  REFUS: 'Refusée',
+  REOUVERTURE: 'Rouverte',
+  ACCEPTATION: 'Acceptée, projet créé',
+  SUPPRESSION: 'Demande supprimée',
+};
+
+export interface RequestEvent {
+  id: string;
+  requestId: string;
+  requestTitle: string;
+  action: RequestAction;
+  note: string | null;
+  projectId: string | null;
+  actor: string | null;
+  createdAt: string;
+}

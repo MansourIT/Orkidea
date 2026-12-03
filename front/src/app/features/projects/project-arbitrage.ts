@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
-import { addMonths, frDate, monthOf, todayInParis } from '@shared/dates';
-import { QUADRANT_LABELS, REQUEST_STATUS_LABELS, SCALE_LABELS, quadrant, type ProjectRequest, type Quadrant, type RequestStatus } from '@shared/arbitrage';
+import { addMonths, frDate, monthOf, parisDateTime, todayInParis } from '@shared/dates';
+import { QUADRANT_LABELS, REQUEST_ACTION_LABELS, REQUEST_STATUS_LABELS, SCALE_LABELS, quadrant, type ProjectRequest, type Quadrant, type RequestEvent, type RequestStatus } from '@shared/arbitrage';
 import type { ProjectSummary } from '@shared/projets';
 import type { Client } from '@shared/types';
 import { Api, apiError } from '../../core/api';
@@ -137,6 +137,25 @@ interface Dot { id: string; label: string; kind: 'projet' | 'demande'; link: unk
       </ul>
       <p class="border-t border-slate-100 px-4 py-2.5 text-xs text-ink-soft">Score de priorité sur 100 : valeur 50 %, urgence 30 %, faible risque 20 %. Accepter crée le projet en cadrage, avec le budget estimé.</p>
     </section>
+
+    <!-- Historique -->
+    <section class="card mt-4 p-4" aria-labelledby="historique-titre">
+      <h2 id="historique-titre" class="mb-2 text-base font-semibold">Historique des arbitrages</h2>
+      <ol class="divide-y divide-slate-100 text-sm">
+        @for (e of history(); track e.id) {
+          <li class="flex flex-wrap items-baseline gap-x-3 py-2">
+            <span class="w-36 shrink-0 text-xs text-ink-soft">{{ when(e.createdAt) }}</span>
+            <span class="min-w-0 flex-1"><span class="font-medium">{{ actionLabels[e.action] }}</span> : {{ e.requestTitle }}@if (e.note) { <span class="text-ink-soft"> – {{ e.note }}</span> }@if (e.projectId) { · <a [routerLink]="['/admin/projets', e.projectId]" class="text-orchid underline">projet</a> }</span>
+            @if (e.actor) { <span class="text-xs text-ink-soft">{{ e.actor }}</span> }
+          </li>
+        } @empty {
+          <li class="py-2 text-ink-soft">Aucune décision pour l’instant.</li>
+        }
+      </ol>
+      @if (history().length >= historyLimit()) {
+        <button type="button" class="btn-ghost mt-2 text-sm" (click)="more()">Afficher plus</button>
+      }
+    </section>
   `,
 })
 export class ProjectArbitrage implements OnInit {
@@ -160,6 +179,10 @@ export class ProjectArbitrage implements OnInit {
   ];
 
   protected readonly requests = signal<ProjectRequest[]>([]);
+  protected readonly history = signal<RequestEvent[]>([]);
+  protected readonly historyLimit = signal(20);
+  protected readonly actionLabels = REQUEST_ACTION_LABELS;
+  protected readonly when = parisDateTime;
   protected readonly projects = signal<ProjectSummary[]>([]);
   protected readonly clients = signal<Client[]>([]);
   protected readonly error = signal<string | null>(null);
@@ -199,8 +222,9 @@ export class ProjectArbitrage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [requests, projects, clients] = await Promise.all([this.api.projectRequests(), this.api.projects(), this.api.clients()]);
+      const [requests, projects, clients, history] = await Promise.all([this.api.projectRequests(), this.api.projects(), this.api.clients(), this.api.requestHistory(this.historyLimit())]);
       this.requests.set(requests);
+      this.history.set(history);
       this.projects.set(projects);
       this.clients.set(clients);
     } catch (err) {
@@ -225,7 +249,18 @@ export class ProjectArbitrage implements OnInit {
   }
 
   private async refresh(): Promise<void> {
-    this.requests.set(await this.api.projectRequests());
+    const [requests, history] = await Promise.all([this.api.projectRequests(), this.api.requestHistory(this.historyLimit())]);
+    this.requests.set(requests);
+    this.history.set(history);
+  }
+
+  protected async more(): Promise<void> {
+    this.historyLimit.update((n) => n + 50);
+    try {
+      this.history.set(await this.api.requestHistory(this.historyLimit()));
+    } catch (err) {
+      this.error.set(apiError(err).error);
+    }
   }
 
   private async run(fn: () => Promise<unknown>): Promise<boolean> {

@@ -66,7 +66,18 @@ Inspiré des outils de gestion de portefeuille de projets (PPM), avec un avantag
   - à questionner.
 - Migration `0010_arbitrage.sql`.
 
-**Pistes suivantes possibles** : tableau de bord du portefeuille pour le comité (export PDF), et historique des arbitrages.
+**Lot 5 (fait sur la branche) : synthèse comité et historique**
+- Historique des arbitrages : chaque création, modification, mise à l'étude, refus, réouverture, acceptation et suppression d'une demande, avec son auteur. L'intitulé est conservé même si la demande est supprimée.
+- Synthèse pour le comité, sur 30, 60 ou 90 jours :
+  - indicateurs : budget, consommé, atterrissage, météo ;
+  - projets en cours, les plus à risque d'abord ;
+  - jalons en retard et à venir ;
+  - demandes à arbitrer ;
+  - décisions récentes.
+- Export PDF A4 paysage aux couleurs d'Orkidea. Dates et heures à l'heure de Paris.
+- Migration `0011_historique_arbitrages.sql`.
+
+Le module est complet. Il passera en production avec la PR finale de la branche.
 
 ## 1. Relances automatiques (sans IA)
 

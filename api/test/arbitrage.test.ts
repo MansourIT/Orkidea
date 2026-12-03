@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectRequest } from '../../shared/arbitrage';
+import type { ProjectRequest, RequestEvent } from '../../shared/arbitrage';
+import type { CommitteeReport } from '../../shared/comite';
+import { addDays } from '../../shared/feuille-de-route';
+import { today } from '../src/core/clock';
 import type { ProjectDetail } from '../../shared/projets';
 import { ADMIN, CONSULTANT, call, json, login } from './helpers';
 
@@ -51,5 +54,57 @@ describe('demandes de projets et arbitrage', () => {
     const p = await json<ProjectDetail>(await call(`/api/admin/projects/${id}`, { method: 'PATCH', cookie: admin, body: { risk: 5 } }));
     expect(p).toMatchObject({ value: 4, risk: 5 });
     expect((await call(`/api/admin/projects/${id}`, { method: 'PATCH', cookie: admin, body: { risk: 9 } })).status).toBe(400);
+  });
+
+  it('historique des arbitrages : chaque décision tracée, même après suppression', async () => {
+    const admin = await login(ADMIN);
+    const r = await json<ProjectRequest>(await call(BASE, { method: 'POST', cookie: admin, body: { title: 'Chatbot RH' } }));
+    await call(`${BASE}/${r.id}`, { method: 'PATCH', cookie: admin, body: { value: 4 } });
+    await call(`${BASE}/${r.id}/decision`, { method: 'POST', cookie: admin, body: { status: 'A_L_ETUDE' } });
+    await call(`${BASE}/${r.id}/decision`, { method: 'POST', cookie: admin, body: { status: 'REFUSEE', note: 'Pas prioritaire' } });
+    await call(`${BASE}/${r.id}/decision`, { method: 'POST', cookie: admin, body: { status: 'NOUVELLE' } });
+    await call(`${BASE}/${r.id}`, { method: 'DELETE', cookie: admin });
+    const events = await json<RequestEvent[]>(await call(`${BASE}/history`, { cookie: admin }));
+    expect(events.map((e) => [e.action, e.requestTitle, e.note])).toEqual([
+      ['SUPPRESSION', 'Chatbot RH', null],
+      ['REOUVERTURE', 'Chatbot RH', null],
+      ['REFUS', 'Chatbot RH', 'Pas prioritaire'],
+      ['ETUDE', 'Chatbot RH', null],
+      ['MODIFICATION', 'Chatbot RH', null],
+      ['CREATION', 'Chatbot RH', null],
+    ]);
+    expect(events[0].actor).toBe('Admin Orkidea');
+  });
+
+  it('synthèse pour le comité : projets à risque d’abord, jalons, demandes, décisions, PDF', async () => {
+    const admin = await login(ADMIN);
+    const d = today();
+    const mk = async (name: string, weather: string) =>
+      (await json<{ id: string }>(await call('/api/admin/projects', { method: 'POST', cookie: admin, body: { name, startDate: addDays(d, -60), endDate: addDays(d, 120), status: 'EN_COURS', weather } }))).id;
+    const calm = await mk('Calme', 'SOLEIL');
+    const storm = await mk('Tempête', 'ORAGE');
+    await mk('Fini', 'SOLEIL').then((id) => call(`/api/admin/projects/${id}`, { method: 'PATCH', cookie: admin, body: { status: 'CLOS' } }));
+    await call(`/api/admin/projects/${calm}/lines`, { method: 'POST', cookie: admin, body: { category: 'LICENCES', label: 'Cloud', budget: 1_000_00, committed: 0, remaining: null } });
+    await call(`/api/admin/projects/${storm}/milestones`, { method: 'POST', cookie: admin, body: { label: 'Recette', date: addDays(d, -3) } });
+    await call(`/api/admin/projects/${calm}/milestones`, { method: 'POST', cookie: admin, body: { label: 'Lot 2', date: addDays(d, 10) } });
+    await call(`/api/admin/projects/${calm}/milestones`, { method: 'POST', cookie: admin, body: { label: 'Trop loin', date: addDays(d, 90) } });
+    await call(BASE, { method: 'POST', cookie: admin, body: { title: 'Nouvelle appli', value: 5, urgency: 5, risk: 1 } });
+
+    const report = await json<CommitteeReport>(await call('/api/admin/committee', { cookie: admin }));
+    expect(report.date).toBe(d);
+    expect(report.totals).toMatchObject({ projects: 2, budget: 1_000_00 });
+    expect(report.weather).toEqual({ SOLEIL: 1, NUAGES: 0, ORAGE: 1 });
+    expect(report.projects.map((p) => p.name)).toEqual(['Tempête', 'Calme']);
+    expect(report.milestones.map((m) => [m.label, m.late])).toEqual([['Recette', true], ['Lot 2', false]]);
+    expect(report.requests.map((r) => r.title)).toEqual(['Nouvelle appli']);
+    expect(report.decisions.map((e) => e.action)).toEqual(['CREATION']);
+
+    const pdf = await call('/api/admin/committee/pdf', { cookie: admin });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get('content-type')).toBe('application/pdf');
+    expect(pdf.headers.get('content-disposition')).toContain(`synthese-portefeuille-${d}.pdf`);
+    const bytes = new Uint8Array(await pdf.arrayBuffer());
+    expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-');
+    expect((await call('/api/admin/committee', { cookie: await login(CONSULTANT) })).status).toBe(403);
   });
 });

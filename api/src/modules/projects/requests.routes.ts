@@ -34,6 +34,11 @@ requestRoutes.openapi(
 );
 
 requestRoutes.openapi(
+  createRoute({ method: 'get', path: '/history', tags: ['Projets'], summary: 'Historique des arbitrages (le plus récent d’abord)', request: { query: z.object({ since: DateSchema.optional(), limit: z.coerce.number().int().min(1).max(500).default(100) }) }, responses: { 200: ok('Historique') } }),
+  async (c) => c.json(await svc.history(ctx(c), c.req.valid('query')), 200),
+);
+
+requestRoutes.openapi(
   createRoute({ method: 'post', path: '/', tags: ['Projets'], summary: 'Nouvelle demande de projet', request: { body: jsonBody(Fields.partial({ clientId: true, requester: true, description: true, kind: true, estimatedBudget: true, wishedStart: true, value: true, urgency: true, risk: true })) }, responses: { 201: ok('Créée') } }),
   async (c) => {
     const b = c.req.valid('json');

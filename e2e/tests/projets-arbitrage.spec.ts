@@ -40,4 +40,18 @@ test('arbitrage : demande notée, acceptation en projet, place dans la matrice',
   await page.getByRole('navigation', { name: 'Menu d’administration' }).getByRole('link', { name: 'Arbitrage' }).click();
   await expect(page.getByRole('cell', { name: /^Valeur 5, risque 4 : 1 / })).toContainText('Portail fournisseurs');
   await expect(requests.getByRole('listitem').filter({ hasText: 'Portail fournisseurs' })).toContainText('Acceptée');
+  const history = page.getByRole('region', { name: 'Historique des arbitrages' });
+  await expect(history.getByRole('listitem').first()).toContainText('Acceptée, projet créé : Portail fournisseurs');
+  await expect(history).toContainText('Demande créée : Portail fournisseurs');
+
+  // Synthèse pour le comité : le projet et la décision y figurent, PDF téléchargeable.
+  await page.getByRole('navigation', { name: 'Menu d’administration' }).getByRole('link', { name: 'Synthèse comité' }).click();
+  await expect(page.getByRole('heading', { name: 'Synthèse comité', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: /^Projets en cours/ })).toContainText('Portail fournisseurs');
+  await expect(page.getByRole('region', { name: /^Décisions des 30 derniers jours/ })).toContainText('Acceptée, projet créé : Portail fournisseurs');
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Télécharger le PDF' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^synthese-portefeuille-\d{4}-\d{2}-\d{2}\.pdf$/);
+  if (process.env.SAVE_PDF) await file.saveAs(process.env.SAVE_PDF);
 });

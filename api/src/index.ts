@@ -10,6 +10,7 @@ import { templateRoutes } from './modules/contracts/templates.routes';
 import { invoiceRoutes } from './modules/invoices/invoices.routes';
 import { projectRoutes } from './modules/projects/projects.routes';
 import { requestRoutes } from './modules/projects/requests.routes';
+import { committeeRoutes } from './modules/projects/committee.routes';
 import { authRoutes } from './modules/auth/auth.routes';
 import { timesheetRoutes } from './modules/timesheets/timesheets.routes';
 import { validationRoutes } from './modules/validation/validation.routes';
@@ -43,6 +44,7 @@ app.route('/api/admin/contracts', contractRoutes);
 app.route('/api/admin/invoices', invoiceRoutes);
 app.route('/api/admin/projects', projectRoutes);
 app.route('/api/admin/project-requests', requestRoutes);
+app.route('/api/admin/committee', committeeRoutes);
 app.route('/api/admin', adminRoutes);
 
 app.doc('/api/openapi.json', {
