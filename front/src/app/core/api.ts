@@ -29,6 +29,7 @@ import type {
 } from '@shared/types';
 import type { CompanySettings } from '@shared/company';
 import type { CompanyLookup } from '@shared/entreprises';
+import type { RoadmapProject } from '@shared/feuille-de-route';
 import type { BudgetLineInput, ProjectCost, ProjectDetail, ProjectInput, ProjectSummary } from '@shared/projets';
 import type { InvoiceLine, InvoiceSettings } from '@shared/factures';
 import type { AppSettings, MissionCalendarOverrides } from '@shared/settings';
@@ -122,6 +123,12 @@ export class Api {
   updateBudgetLine = (id: string, lineId: string, body: Partial<BudgetLineInput>) => this.send<ProjectDetail>('PATCH', `/api/admin/projects/${id}/lines/${lineId}`, body);
   deleteBudgetLine = (id: string, lineId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/lines/${lineId}`));
   addProjectCost = (id: string, body: Omit<ProjectCost, 'id'>) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/costs`, body);
+  roadmap = () => this.get<RoadmapProject[]>('/api/admin/projects/roadmap');
+  addMilestone = (id: string, body: { label: string; date: string }) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/milestones`, body);
+  updateMilestone = (id: string, milestoneId: string, body: { label?: string; date?: string; done?: boolean }) =>
+    this.send<ProjectDetail>('PATCH', `/api/admin/projects/${id}/milestones/${milestoneId}`, body);
+  deleteMilestone = (id: string, milestoneId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/milestones/${milestoneId}`));
+  setDependencies = (id: string, dependsOn: string[]) => this.send<ProjectDetail>('PUT', `/api/admin/projects/${id}/dependencies`, { dependsOn });
   deleteProjectCost = (id: string, costId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/costs/${costId}`));
   createMission = (body: MissionInput & { consultantId: string; clientId: string; color?: string; activities?: string[] }) =>
     this.send<{ id: string }>('POST', '/api/admin/missions', body);

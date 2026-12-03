@@ -248,6 +248,56 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
           }
         </section>
       </div>
+
+      <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        <!-- Jalons -->
+        <section class="card p-4" aria-labelledby="jalons-titre">
+          <h2 id="jalons-titre" class="text-base font-semibold">Jalons</h2>
+          <p class="mb-3 text-xs text-ink-soft">Affichés sur la feuille de route. Cochez un jalon quand il est atteint.</p>
+          <ul class="divide-y divide-slate-100">
+            @for (m of d.milestones; track m.id) {
+              <li class="flex items-center gap-3 py-2 text-sm">
+                <input type="checkbox" class="h-4 w-4 accent-orchid" [checked]="m.done" [attr.aria-label]="'Jalon atteint : ' + m.label" (change)="toggleMilestone(m.id, !m.done)" />
+                <span class="min-w-0 flex-1" [class.line-through]="m.done" [class.text-ink-soft]="m.done">{{ m.label }}</span>
+                <span class="text-xs" [class]="!m.done && m.date < today ? 'font-semibold text-red-800' : 'text-ink-soft'">{{ date(m.date) }}</span>
+                <button type="button" class="btn-ghost p-1 text-red-700" [attr.aria-label]="'Supprimer le jalon ' + m.label" (click)="deleteMilestone(m.id)"><ng-icon name="lucideTrash2" size="14" /></button>
+              </li>
+            } @empty {
+              <li class="py-2 text-sm text-ink-soft">Aucun jalon.</li>
+            }
+          </ul>
+          <form class="mt-3 flex flex-wrap items-end gap-2" (submit)="$event.preventDefault(); addMilestone(ml.value, md.value); ml.value = ''" aria-label="Nouveau jalon">
+            <div class="min-w-40 flex-1"><label for="ms-label" class="label text-xs">Libellé</label><input id="ms-label" class="input py-1.5" #ml placeholder="Ex. : Mise en production" /></div>
+            <div><label for="ms-date" class="label text-xs">Date</label><input id="ms-date" type="date" class="input py-1.5" #md [value]="d.endDate" /></div>
+            <button type="submit" class="btn-secondary py-1.5" [disabled]="busy()"><ng-icon name="lucidePlus" size="14" aria-hidden="true" /> Ajouter le jalon</button>
+          </form>
+        </section>
+
+        <!-- Dépendances -->
+        <section class="card p-4" aria-labelledby="dependances-titre">
+          <h2 id="dependances-titre" class="text-base font-semibold">Dépend de</h2>
+          <p class="mb-3 text-xs text-ink-soft">Projets qui doivent être terminés avant le démarrage de celui-ci. Un démarrage trop tôt est signalé sur la feuille de route.</p>
+          <ul class="max-h-60 space-y-1 overflow-y-auto">
+            @for (o of others(); track o.id) {
+              <li>
+                <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
+                  <input type="checkbox" class="h-4 w-4 accent-orchid" [checked]="deps().has(o.id)" (change)="toggleDep(o.id)" />
+                  <span class="min-w-0 flex-1"><span class="font-medium">{{ o.name }}</span> <span class="text-xs text-ink-soft">· fin {{ date(o.endDate) }}</span></span>
+                  @if (deps().has(o.id) && d.startDate <= o.endDate) { <span class="text-xs font-semibold text-red-800">démarrage trop tôt</span> }
+                </label>
+              </li>
+            } @empty {
+              <li class="text-sm text-ink-soft">Aucun autre projet.</li>
+            }
+          </ul>
+          @if (depsDirty()) {
+            <div class="mt-3 flex justify-end gap-2">
+              <button type="button" class="btn-secondary py-1.5" (click)="resetDeps()">Annuler</button>
+              <button type="button" class="btn-primary py-1.5" (click)="saveDeps()" [disabled]="busy()">Enregistrer les dépendances</button>
+            </div>
+          }
+        </section>
+      </div>
     }
   `,
 })
@@ -266,6 +316,13 @@ export class ProjectPage implements OnInit {
   protected readonly progress = signal<number | null>(null);
   protected readonly missions = signal<Mission[]>([]);
   protected readonly selected = signal<Set<string>>(new Set());
+  protected readonly others = signal<{ id: string; name: string; endDate: string }[]>([]);
+  protected readonly deps = signal<Set<string>>(new Set());
+  protected readonly depsDirty = computed(() => {
+    const cur = new Set(this.p()?.dependsOn.map((x) => x.id));
+    const sel = this.deps();
+    return cur.size !== sel.size || [...sel].some((id) => !cur.has(id));
+  });
 
   protected readonly statuses: ProjectStatus[] = ['CADRAGE', 'EN_COURS', 'SUSPENDU', 'CLOS'];
   protected readonly weathers: ProjectWeather[] = ['SOLEIL', 'NUAGES', 'ORAGE'];
@@ -335,8 +392,9 @@ export class ProjectPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [p, missions] = await Promise.all([this.api.project(this.id()), this.api.missions()]);
+      const [p, missions, all] = await Promise.all([this.api.project(this.id()), this.api.missions(), this.api.roadmap()]);
       this.missions.set(missions);
+      this.others.set(all.filter((x) => x.id !== this.id()).map((x) => ({ id: x.id, name: x.name, endDate: x.endDate })));
       this.set(p);
     } catch (err) {
       this.loadError.set(apiError(err).error);
@@ -346,6 +404,7 @@ export class ProjectPage implements OnInit {
   private set(p: ProjectDetail): void {
     this.p.set(p);
     this.selected.set(new Set(p.missions.map((m) => m.id)));
+    this.deps.set(new Set(p.dependsOn.map((x) => x.id)));
     this.progress.set(null);
   }
 
@@ -424,6 +483,39 @@ export class ProjectPage implements OnInit {
 
   protected async saveMissions(): Promise<void> {
     await this.run(() => this.api.setProjectMissions(this.id(), [...this.selected()]));
+  }
+
+  protected async addMilestone(label: string, date: string): Promise<void> {
+    if (!label.trim() || !date) {
+      this.error.set('Libellé et date du jalon obligatoires.');
+      return;
+    }
+    await this.run(() => this.api.addMilestone(this.id(), { label: label.trim(), date }));
+  }
+
+  protected async toggleMilestone(id: string, done: boolean): Promise<void> {
+    await this.run(() => this.api.updateMilestone(this.id(), id, { done }));
+  }
+
+  protected async deleteMilestone(id: string): Promise<void> {
+    await this.run(() => this.api.deleteMilestone(this.id(), id));
+  }
+
+  protected toggleDep(id: string): void {
+    this.deps.update((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+
+  protected resetDeps(): void {
+    this.deps.set(new Set(this.p()?.dependsOn.map((x) => x.id)));
+  }
+
+  protected async saveDeps(): Promise<void> {
+    await this.run(() => this.api.setDependencies(this.id(), [...this.deps()]));
   }
 
   protected async remove(): Promise<void> {

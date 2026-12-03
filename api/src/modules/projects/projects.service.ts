@@ -14,6 +14,7 @@ import {
   type ProjectInput,
   type ProjectSummary,
 } from '../../../../shared/projets';
+import { createsCycle, type RoadmapProject } from '../../../../shared/feuille-de-route';
 import { nowIso } from '../../core/clock';
 import { newId } from '../../core/crypto';
 import { fail } from '../../core/errors';
@@ -102,7 +103,7 @@ async function requireProject(db: D1Database, id: string): Promise<Project> {
 
 export async function getProject(ctx: ProjectCtx, id: string): Promise<ProjectDetail> {
   const p = await requireProject(ctx.db, id);
-  const [lines, internal, costs, missions, milestones] = await Promise.all([
+  const [lines, internal, costs, missions, milestones, deps] = await Promise.all([
     linesOf(ctx.db, [id]),
     internalReal(ctx.db, [id]),
     costsOf(ctx.db, [id]),
@@ -114,6 +115,10 @@ export async function getProject(ctx: ProjectCtx, id: string): Promise<ProjectDe
       .bind(id)
       .all<{ id: string; label: string; consultant: string; tjm: number | null }>(),
     ctx.db.prepare('SELECT id, label, date, done FROM project_milestones WHERE project_id = ? ORDER BY date').bind(id).all<{ id: string; label: string; date: string; done: number }>(),
+    ctx.db
+      .prepare('SELECT p.id, p.name, p.end_date AS endDate FROM project_dependencies d JOIN projects p ON p.id = d.depends_on_id WHERE d.project_id = ? ORDER BY p.end_date')
+      .bind(id)
+      .all<{ id: string; name: string; endDate: string }>(),
   ]);
   const { views, summary } = summarize(p, lines, internal, costs);
   const byMonth = new Map<string, number>();
@@ -126,7 +131,71 @@ export async function getProject(ctx: ProjectCtx, id: string): Promise<ProjectDe
     costs: costs.map(({ projectId: _p, ...c }) => c),
     curve: budgetCurve(p.startDate, p.endDate, ctx.today, summary.totals.budget, byMonth, summary.totals.landing),
     milestones: milestones.results.map((m) => ({ ...m, done: !!m.done })),
+    dependsOn: deps.results,
   };
+}
+
+/** Feuille de route : tous les projets avec jalons et prédécesseurs. */
+export async function roadmap(ctx: ProjectCtx): Promise<RoadmapProject[]> {
+  const [projects, milestones, deps] = await Promise.all([
+    ctx.db.prepare(`SELECT ${COLUMNS} ${FROM} ORDER BY p.start_date, p.name`).all<Project>(),
+    ctx.db.prepare('SELECT id, project_id AS projectId, label, date, done FROM project_milestones ORDER BY date').all<{ id: string; projectId: string; label: string; date: string; done: number }>(),
+    ctx.db.prepare('SELECT project_id AS projectId, depends_on_id AS dependsOnId FROM project_dependencies').all<{ projectId: string; dependsOnId: string }>(),
+  ]);
+  return projects.results.map((p) => ({
+    id: p.id, name: p.name, client: p.client, lead: p.lead, kind: p.kind, status: p.status, weather: p.weather, progress: p.progress,
+    startDate: p.startDate, endDate: p.endDate,
+    milestones: milestones.results.filter((m) => m.projectId === p.id).map((m) => ({ id: m.id, label: m.label, date: m.date, done: !!m.done })),
+    dependsOn: deps.results.filter((d) => d.projectId === p.id).map((d) => d.dependsOnId),
+  }));
+}
+
+// ---------------------------------------------------------------- Jalons et dépendances
+
+export async function addMilestone(ctx: ProjectCtx, id: string, m: { label: string; date: string }): Promise<ProjectDetail> {
+  await requireProject(ctx.db, id);
+  await ctx.db.prepare('INSERT INTO project_milestones (id, project_id, label, date) VALUES (?, ?, ?, ?)').bind(newId(), id, m.label, m.date).run();
+  return getProject(ctx, id);
+}
+
+export async function updateMilestone(ctx: ProjectCtx, id: string, milestoneId: string, patch: { label?: string; date?: string; done?: boolean }): Promise<ProjectDetail> {
+  const cols: [string, unknown][] = [];
+  if (patch.label !== undefined) cols.push(['label', patch.label]);
+  if (patch.date !== undefined) cols.push(['date', patch.date]);
+  if (patch.done !== undefined) cols.push(['done', patch.done ? 1 : 0]);
+  if (cols.length) {
+    const r = await ctx.db
+      .prepare(`UPDATE project_milestones SET ${cols.map(([c]) => `${c} = ?`).join(', ')} WHERE id = ? AND project_id = ?`)
+      .bind(...cols.map(([, v]) => v), milestoneId, id)
+      .run();
+    if (!r.meta.changes) throw fail(404, 'Jalon introuvable');
+  }
+  return getProject(ctx, id);
+}
+
+export async function deleteMilestone(ctx: ProjectCtx, id: string, milestoneId: string): Promise<ProjectDetail> {
+  const r = await ctx.db.prepare('DELETE FROM project_milestones WHERE id = ? AND project_id = ?').bind(milestoneId, id).run();
+  if (!r.meta.changes) throw fail(404, 'Jalon introuvable');
+  return getProject(ctx, id);
+}
+
+/** Prédécesseurs : remplace la liste ; refuse un projet inconnu ou une dépendance circulaire. */
+export async function setDependencies(ctx: ProjectCtx, id: string, dependsOn: string[]): Promise<ProjectDetail> {
+  await requireProject(ctx.db, id);
+  const unique = [...new Set(dependsOn)];
+  if (unique.includes(id)) throw fail(400, 'Un projet ne peut pas dépendre de lui-même');
+  if (unique.length) {
+    const known = await ctx.db.prepare(`SELECT id, name FROM projects WHERE id IN (${unique.map(() => '?').join(',')})`).bind(...unique).all<{ id: string; name: string }>();
+    if (known.results.length !== unique.length) throw fail(400, 'Projet inconnu');
+    const { results } = await ctx.db.prepare('SELECT project_id AS projectId, depends_on_id AS dependsOnId FROM project_dependencies WHERE project_id <> ?').bind(id).all<{ projectId: string; dependsOnId: string }>();
+    const cyclic = known.results.filter((d) => createsCycle(results, id, d.id));
+    if (cyclic.length) throw fail(409, 'Dépendance circulaire', { details: cyclic.map((d) => `${d.name} dépend déjà de ce projet`) });
+  }
+  await ctx.db.batch([
+    ctx.db.prepare('DELETE FROM project_dependencies WHERE project_id = ?').bind(id),
+    ...unique.map((d) => ctx.db.prepare('INSERT INTO project_dependencies (project_id, depends_on_id) VALUES (?, ?)').bind(id, d)),
+  ]);
+  return getProject(ctx, id);
 }
 
 // ---------------------------------------------------------------- Écriture

@@ -118,6 +118,8 @@ export interface ProjectDetail extends ProjectSummary {
   costs: ProjectCost[];
   curve: CurvePoint[];
   milestones: { id: string; label: string; date: string; done: boolean }[];
+  /** Prédécesseurs : ce projet ne devrait pas démarrer avant leur fin. */
+  dependsOn: { id: string; name: string; endDate: string }[];
 }
 
 export const internalAmount = (r: Pick<InternalRealRow, 'days' | 'tjm'>) => Math.round(r.days * (r.tjm ?? 0) * 100);

@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 import { monthOf, todayInParis } from '@shared/dates';
 import { Api } from '../../core/api';
 
-export type AdminSection = 'cra' | 'projets' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
+export type AdminSection = 'cra' | 'projets' | 'feuille-de-route' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
 
 interface NavItem {
   id: AdminSection;
@@ -17,7 +17,13 @@ interface NavItem {
 /** Menu de l'administration, regroupé par usage. L'adresse reste /admin?onglet=… (liens existants conservés). */
 export const ADMIN_NAV: { title: string; items: NavItem[] }[] = [
   { title: 'Pilotage', items: [{ id: 'cra', label: 'CRA du mois', icon: 'lucideCalendarDays' }] },
-  { title: 'Projets', items: [{ id: 'projets', label: 'Portefeuille', icon: 'lucideFolderKanban' }] },
+  {
+    title: 'Projets',
+    items: [
+      { id: 'projets', label: 'Portefeuille', icon: 'lucideFolderKanban' },
+      { id: 'feuille-de-route', label: 'Feuille de route', icon: 'lucideChartGantt' },
+    ],
+  },
   {
     title: 'Référentiel',
     items: [
@@ -59,9 +65,9 @@ export function sectionOf(url: string): AdminSection {
   imports: [RouterOutlet, RouterLink, NgIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div class="lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:items-start lg:gap-8 print:block">
       <!-- Mobile : bouton qui déplie le menu -->
-      <div class="mb-4 lg:hidden">
+      <div class="mb-4 lg:hidden print:hidden">
         <button
           type="button"
           class="btn-secondary w-full justify-between"
@@ -77,7 +83,7 @@ export function sectionOf(url: string): AdminSection {
       <nav
         id="menu-admin"
         aria-label="Menu d’administration"
-        class="mb-5 rounded-2xl border border-slate-200 bg-white p-3 lg:sticky lg:top-20 lg:mb-0 lg:block"
+        class="mb-5 rounded-2xl border border-slate-200 bg-white p-3 lg:sticky lg:top-20 lg:mb-0 lg:block print:!hidden"
         [class.hidden]="!open()"
       >
         @for (g of nav; track g.title) {
@@ -115,7 +121,7 @@ export function sectionOf(url: string): AdminSection {
       </nav>
 
       <div class="min-w-0">
-        <nav aria-label="Fil d’Ariane" class="mb-2 hidden text-sm text-ink-soft lg:block">
+        <nav aria-label="Fil d’Ariane" class="mb-2 hidden text-sm text-ink-soft lg:block print:hidden">
           <ol class="flex items-center gap-1.5">
             <li>Administration</li>
             <li aria-hidden="true">›</li>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { RoadmapProject } from '../../shared/feuille-de-route';
 import type { ProjectDetail, ProjectSummary } from '../../shared/projets';
 import type { ApiError, Timesheet } from '../../shared/types';
 import { ADMIN, CONSULTANT, MONTH, call, json, login } from './helpers';
@@ -89,5 +90,37 @@ describe('gestion de projets', () => {
     expect((await call(`${BASE}/${a}`, { cookie: admin })).status).toBe(404);
     // Mission libérée.
     expect((await call(`${BASE}/${b}/missions`, { method: 'PUT', cookie: admin, body: { missionIds: ['m-alpha'] } })).status).toBe(200);
+  });
+
+  it('feuille de route : jalons, dépendances sans cycle, déplacement des dates', async () => {
+    const admin = await login(ADMIN);
+    const mk = async (name: string, startDate: string, endDate: string) =>
+      (await json<{ id: string }>(await call(BASE, { method: 'POST', cookie: admin, body: { name, startDate, endDate } }))).id;
+    const audit = await mk('Audit', '2026-10-01', '2026-11-15');
+    const migration = await mk('Migration', '2026-11-10', '2027-03-31');
+
+    let p = await json<ProjectDetail>(await call(`${BASE}/${migration}/milestones`, { method: 'POST', cookie: admin, body: { label: 'Bascule', date: '2027-03-15' } }));
+    expect(p.milestones).toEqual([{ id: expect.any(String), label: 'Bascule', date: '2027-03-15', done: false }]);
+    p = await json<ProjectDetail>(await call(`${BASE}/${migration}/milestones/${p.milestones[0].id}`, { method: 'PATCH', cookie: admin, body: { done: true } }));
+    expect(p.milestones[0].done).toBe(true);
+
+    p = await json<ProjectDetail>(await call(`${BASE}/${migration}/dependencies`, { method: 'PUT', cookie: admin, body: { dependsOn: [audit] } }));
+    expect(p.dependsOn).toEqual([{ id: audit, name: 'Audit', endDate: '2026-11-15' }]);
+    const cycle = await call(`${BASE}/${audit}/dependencies`, { method: 'PUT', cookie: admin, body: { dependsOn: [migration] } });
+    expect(cycle.status).toBe(409);
+    expect((await call(`${BASE}/${audit}/dependencies`, { method: 'PUT', cookie: admin, body: { dependsOn: [audit] } })).status).toBe(400);
+
+    // Déplacement depuis la frise : PATCH des dates.
+    await call(`${BASE}/${migration}`, { method: 'PATCH', cookie: admin, body: { startDate: '2026-11-16', endDate: '2027-04-06' } });
+    const road = await json<RoadmapProject[]>(await call(`${BASE}/roadmap`, { cookie: admin }));
+    expect(road.map((r) => [r.name, r.startDate, r.endDate, r.dependsOn.length, r.milestones.length])).toEqual([
+      ['Audit', '2026-10-01', '2026-11-15', 0, 0],
+      ['Migration', '2026-11-16', '2027-04-06', 1, 1],
+    ]);
+    expect((await call(`${BASE}/${migration}`, { method: 'PATCH', cookie: admin, body: { endDate: '2026-11-01' } })).status).toBe(400);
+
+    // Suppression du prédécesseur : la dépendance disparaît.
+    await call(`${BASE}/${audit}`, { method: 'DELETE', cookie: admin });
+    expect((await json<ProjectDetail>(await call(`${BASE}/${migration}`, { cookie: admin }))).dependsOn).toEqual([]);
   });
 });

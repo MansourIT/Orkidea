@@ -56,4 +56,47 @@ test('projet : budget, réel automatique depuis les CRA, dépense, alertes, port
   await expect(row).toContainText(/2\s320 € \/ 2\s000 €/);
   await expect(page.getByText('Refonte Alpha', { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: process.env.SHOT ?? 'test-results/portefeuille.png' });
+
+  // Jalon puis feuille de route : la barre se décale d'une semaine au clavier.
+  await row.getByRole('link', { name: 'Refonte Alpha' }).click();
+  const milestone = page.getByRole('form', { name: 'Nouveau jalon' });
+  await milestone.getByLabel('Libellé').fill('Mise en production');
+  await milestone.getByRole('button', { name: 'Ajouter le jalon' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Jalon atteint : Mise en production' })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Menu d’administration' }).getByRole('link', { name: 'Feuille de route' }).click();
+  await expect(page.getByRole('heading', { name: 'Feuille de route', level: 1 })).toBeVisible();
+  const bar = page.getByRole('button', { name: /^Refonte Alpha, du / });
+  await expect(bar).toHaveAttribute('aria-label', new RegExp(`du 01/${start.slice(5, 7)}/${start.slice(0, 4)}`));
+  await bar.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(bar).toHaveAttribute('aria-label', new RegExp(`du 08/${start.slice(5, 7)}/${start.slice(0, 4)}`));
+  await expect(page.locator('[title^="Mise en production"]')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Projet sélectionné' })).toContainText('Mise en production');
+  await page.screenshot({ path: process.env.SHOT_ROADMAP ?? 'test-results/feuille-de-route.png' });
+
+  // À la souris : glisser la barre la décale, puis tirer son bord droit l'allonge, enchaînés.
+  const drag = async (fromX: number, dx: number) => {
+    const b = (await bar.boundingBox())!;
+    await page.mouse.move(fromX, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(fromX + dx, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.up();
+  };
+  const label = async () => (await bar.getAttribute('aria-label'))!;
+  const atStart = await label();
+  const b = (await bar.boundingBox())!;
+  await drag(b.x + 40, 100);
+  await expect(bar).not.toHaveAttribute('aria-label', atStart);
+  const moved = await label();
+  const b2 = (await bar.boundingBox())!;
+  await drag(b2.x + b2.width - 3, 80);
+  await expect(bar).not.toHaveAttribute('aria-label', moved);
+  const resized = await label();
+  expect(resized.split(' au ')[0]).toBe(moved.split(' au ')[0]); // même début
+
+  // Enregistré côté serveur.
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Refonte Alpha, du / })).toHaveAttribute('aria-label', resized);
 });

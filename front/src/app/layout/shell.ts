@@ -12,7 +12,7 @@ import { Logo } from './logo';
   imports: [RouterOutlet, RouterLink, RouterLinkActive, NgIcon, CdkMenuTrigger, CdkMenu, CdkMenuItem, Logo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
       <div class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <a routerLink="/" class="flex items-center gap-3" aria-label="Orkidea CRA – accueil">
           <app-logo [height]="30" />

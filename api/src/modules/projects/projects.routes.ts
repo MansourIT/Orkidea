@@ -46,6 +46,11 @@ projectRoutes.openapi(
 );
 
 projectRoutes.openapi(
+  createRoute({ method: 'get', path: '/roadmap', tags: ['Projets'], summary: 'Feuille de route : projets, jalons, dépendances', responses: { 200: ok('Feuille de route') } }),
+  async (c) => c.json(await svc.roadmap(ctx(c)), 200),
+);
+
+projectRoutes.openapi(
   createRoute({ method: 'post', path: '/', tags: ['Projets'], summary: 'Création d’un projet', request: { body: jsonBody(CreateProject) }, responses: { 201: ok('Créé') } }),
   async (c) => {
     const b = c.req.valid('json');
@@ -123,4 +128,33 @@ projectRoutes.openapi(
     const p = c.req.valid('param');
     return c.json(await svc.deleteCost(ctx(c), p.id, p.costId), 200);
   },
+);
+
+const MilestoneFields = z.object({ label: z.string().trim().min(1, 'Libellé obligatoire').max(120), date: DateSchema });
+const MilestoneParam = z.object({ id: IdSchema, milestoneId: IdSchema });
+
+projectRoutes.openapi(
+  createRoute({ method: 'post', path: '/{id}/milestones', tags: ['Projets'], summary: 'Ajout d’un jalon', request: { params: IdParam, body: jsonBody(MilestoneFields) }, responses: { 200: ok('Ajouté') } }),
+  async (c) => c.json(await svc.addMilestone(ctx(c), c.req.valid('param').id, c.req.valid('json')), 200),
+);
+
+projectRoutes.openapi(
+  createRoute({ method: 'patch', path: '/{id}/milestones/{milestoneId}', tags: ['Projets'], summary: 'Modification d’un jalon (atteint ou non)', request: { params: MilestoneParam, body: jsonBody(MilestoneFields.extend({ done: z.boolean() }).partial()) }, responses: { 200: ok('Modifié') } }),
+  async (c) => {
+    const p = c.req.valid('param');
+    return c.json(await svc.updateMilestone(ctx(c), p.id, p.milestoneId, c.req.valid('json')), 200);
+  },
+);
+
+projectRoutes.openapi(
+  createRoute({ method: 'delete', path: '/{id}/milestones/{milestoneId}', tags: ['Projets'], summary: 'Suppression d’un jalon', request: { params: MilestoneParam }, responses: { 200: ok('Supprimé') } }),
+  async (c) => {
+    const p = c.req.valid('param');
+    return c.json(await svc.deleteMilestone(ctx(c), p.id, p.milestoneId), 200);
+  },
+);
+
+projectRoutes.openapi(
+  createRoute({ method: 'put', path: '/{id}/dependencies', tags: ['Projets'], summary: 'Prédécesseurs du projet (sans cycle)', request: { params: IdParam, body: jsonBody(z.object({ dependsOn: z.array(IdSchema).max(20) })) }, responses: { 200: ok('Enregistrés'), 409: ok('Dépendance circulaire') } }),
+  async (c) => c.json(await svc.setDependencies(ctx(c), c.req.valid('param').id, c.req.valid('json').dependsOn), 200),
 );

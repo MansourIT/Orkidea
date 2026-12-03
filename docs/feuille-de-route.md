@@ -29,8 +29,14 @@ Inspiré des outils de gestion de portefeuille de projets (PPM), avec un avantag
   - CRA hors budget.
 - Migration `0007_projets.sql`. La table `project_milestones` est prévue pour la feuille de route.
 
+**Lot 2 (fait sur la branche) : feuille de route**
+- Frise multi-projets sur 6, 12 ou 24 mois, navigation par période, regroupement par client, chef de projet ou statut.
+- Jalons (atteints ou non) et dépendances entre projets, sans cycle. Un démarrage avant la fin d'un prédécesseur est signalé.
+- Glisser une barre décale le projet, tirer son bord droit change la fin. Au clavier : ← → d'une semaine, Maj + ← → pour la fin.
+- Impression pour le comité : menus masqués à l'impression.
+- Migration `0008_dependances_projets.sql`.
+
 **Lots suivants**
-- Feuille de route : frise multi-projets, jalons, dépendances, export pour le comité.
 - Plan de charge : consultants × mois, prévu contre CRA.
 - Pilotage et arbitrage : matrice valeur / risque, demandes de projets.
 
