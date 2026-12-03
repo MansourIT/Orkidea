@@ -36,8 +36,19 @@ Inspiré des outils de gestion de portefeuille de projets (PPM), avec un avantag
 - Impression pour le comité : menus masqués à l'impression.
 - Migration `0008_dependances_projets.sql`.
 
+**Lot 3 (fait sur la branche) : plan de charge**
+- Grille consultants × mois (3, 6 ou 12 mois). Capacité = jours ouvrés − absences saisies dans les CRA.
+- Jours prévus saisis par consultant, projet et mois. 0 retire l'affectation.
+- Réel des CRA soumis, validés ou clôturés, par projet et hors projet.
+- Niveaux d'occupation :
+  - disponible : moins de 50 % ;
+  - partiel : de 50 à 89 % ;
+  - plein : de 90 à 100 % ;
+  - surchargé : au-delà de 100 %.
+- Total de l'équipe par mois.
+- Migration `0009_plan_de_charge.sql`.
+
 **Lots suivants**
-- Plan de charge : consultants × mois, prévu contre CRA.
 - Pilotage et arbitrage : matrice valeur / risque, demandes de projets.
 
 ## 1. Relances automatiques (sans IA)

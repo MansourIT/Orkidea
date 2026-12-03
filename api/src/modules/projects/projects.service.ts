@@ -15,6 +15,10 @@ import {
   type ProjectSummary,
 } from '../../../../shared/projets';
 import { createsCycle, type RoadmapProject } from '../../../../shared/feuille-de-route';
+import { workingDates, type HolidayRegion } from '../../../../shared/holidays';
+import { monthsBetween } from '../../../../shared/projets';
+import { isValidDays, type CapacityConsultant, type CapacityView } from '../../../../shared/plan-de-charge';
+import { addMonths } from '../../../../shared/dates';
 import { nowIso } from '../../core/clock';
 import { newId } from '../../core/crypto';
 import { fail } from '../../core/errors';
@@ -318,4 +322,92 @@ export async function deleteCost(ctx: ProjectCtx, id: string, costId: string): P
   const r = await ctx.db.prepare('DELETE FROM project_costs WHERE id = ? AND project_id = ?').bind(costId, id).run();
   if (!r.meta.changes) throw fail(404, 'Dépense introuvable');
   return getProject(ctx, id);
+}
+
+// ---------------------------------------------------------------- Plan de charge
+
+/** Grille consultants × mois : prévu par projet, réel des CRA, absences, jours ouvrés. */
+export async function capacity(ctx: ProjectCtx, region: HolidayRegion, from: string, count: number): Promise<CapacityView> {
+  const to = addMonths(from, count - 1);
+  const months = monthsBetween(`${from}-01`, `${to}-01`);
+  const [users, plans, real, absences, projects] = await Promise.all([
+    ctx.db
+      .prepare(
+        `SELECT id, name FROM users WHERE (role = 'consultant' AND active = 1)
+           OR id IN (SELECT user_id FROM capacity_plans WHERE month BETWEEN ? AND ?) ORDER BY name`,
+      )
+      .bind(from, to)
+      .all<{ id: string; name: string }>(),
+    ctx.db
+      .prepare(
+        `SELECT cp.user_id AS userId, cp.project_id AS projectId, p.name AS project, p.status, cp.month, cp.days
+         FROM capacity_plans cp JOIN projects p ON p.id = cp.project_id WHERE cp.month BETWEEN ? AND ?`,
+      )
+      .bind(from, to)
+      .all<{ userId: string; projectId: string; project: string; status: string; month: string; days: number }>(),
+    ctx.db
+      .prepare(
+        `SELECT t.consultant_id AS userId, pm.project_id AS projectId, p.name AS project, p.status, t.month, SUM(e.quantity) AS days
+         FROM entries e
+         JOIN timesheets t ON t.id = e.timesheet_id AND t.status IN ('SOUMIS', 'VALIDE', 'CLOTURE')
+         JOIN activities a ON a.id = e.activity_id AND a.kind = 'travail'
+         LEFT JOIN project_missions pm ON pm.mission_id = a.mission_id
+         LEFT JOIN projects p ON p.id = pm.project_id
+         WHERE t.month BETWEEN ? AND ?
+         GROUP BY t.consultant_id, pm.project_id, t.month`,
+      )
+      .bind(from, to)
+      .all<{ userId: string; projectId: string | null; project: string | null; status: string | null; month: string; days: number }>(),
+    ctx.db
+      .prepare(
+        `SELECT t.consultant_id AS userId, t.month, SUM(e.quantity) AS days
+         FROM entries e JOIN timesheets t ON t.id = e.timesheet_id JOIN activities a ON a.id = e.activity_id AND a.kind = 'absence'
+         WHERE t.month BETWEEN ? AND ? GROUP BY t.consultant_id, t.month`,
+      )
+      .bind(from, to)
+      .all<{ userId: string; month: string; days: number }>(),
+    ctx.db.prepare(`SELECT id, name FROM projects WHERE status <> 'CLOS' ORDER BY name`).all<{ id: string; name: string }>(),
+  ]);
+
+  const consultants: CapacityConsultant[] = users.results.map((u) => {
+    const rows = new Map<string, CapacityConsultant['rows'][number]>();
+    const row = (projectId: string, project: string, status: string) => {
+      let r = rows.get(projectId);
+      if (!r) rows.set(projectId, (r = { projectId, project, status, planned: {}, real: {} }));
+      return r;
+    };
+    for (const p of plans.results.filter((x) => x.userId === u.id)) row(p.projectId, p.project, p.status).planned[p.month] = p.days;
+    const otherReal: Record<string, number> = {};
+    for (const r of real.results.filter((x) => x.userId === u.id)) {
+      if (r.projectId) row(r.projectId, r.project!, r.status!).real[r.month] = r.days;
+      else otherReal[r.month] = (otherReal[r.month] ?? 0) + r.days;
+    }
+    const abs: Record<string, number> = {};
+    for (const a of absences.results.filter((x) => x.userId === u.id)) abs[a.month] = a.days;
+    return { id: u.id, name: u.name, absences: abs, otherReal, rows: [...rows.values()].sort((a, b) => a.project.localeCompare(b.project)) };
+  });
+
+  return {
+    months: months.map((month) => ({ month, workingDays: workingDates(month, region).length })),
+    consultants,
+    projects: projects.results,
+  };
+}
+
+/** Jours prévus pour un consultant sur un projet un mois donné ; 0 supprime l'affectation. */
+export async function setCapacity(ctx: ProjectCtx, input: { projectId: string; userId: string; month: string; days: number }): Promise<void> {
+  if (!isValidDays(input.days)) throw fail(400, 'Jours invalides (0 à 31, par demi-journée)');
+  await requireProject(ctx.db, input.projectId);
+  if (!(await ctx.db.prepare('SELECT 1 FROM users WHERE id = ?').bind(input.userId).first())) throw fail(400, 'Consultant inconnu');
+  if (input.days === 0) {
+    await ctx.db.prepare('DELETE FROM capacity_plans WHERE project_id = ? AND user_id = ? AND month = ?').bind(input.projectId, input.userId, input.month).run();
+    return;
+  }
+  await ctx.db
+    .prepare(
+      `INSERT INTO capacity_plans (project_id, user_id, month, days, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (project_id, user_id, month) DO UPDATE SET days = excluded.days, updated_at = excluded.updated_at`,
+    )
+    .bind(input.projectId, input.userId, input.month, input.days, nowIso())
+    .run();
 }

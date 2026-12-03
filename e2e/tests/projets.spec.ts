@@ -99,4 +99,20 @@ test('projet : budget, réel automatique depuis les CRA, dépense, alertes, port
   // Enregistré côté serveur.
   await page.reload();
   await expect(page.getByRole('button', { name: /^Refonte Alpha, du / })).toHaveAttribute('aria-label', resized);
+
+  // Plan de charge : Jean Dupont apparaît déjà sur le projet (réel de son CRA) ; 30 j prévus le mois suivant = surcharge.
+  await page.getByRole('navigation', { name: 'Menu d’administration' }).getByRole('link', { name: 'Plan de charge' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan de charge', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Jean Dupont' }).click();
+  await expect(page.getByLabel('Affecter Jean Dupont à un projet').getByRole('option', { name: 'Refonte Alpha' })).toHaveCount(0);
+  // Colonnes : mois précédent, mois courant, mois suivant…
+  const cell = page.getByLabel(/^Jours prévus : Jean Dupont, Refonte Alpha, /).nth(2);
+  await cell.fill('30');
+  await cell.press('Tab');
+  await expect(page.locator('td div[title*="30 j prévus"]')).toHaveAttribute('title', /surchargé/);
+  // Le mois du CRA clôturé montre le réel des CRA (4 j sur Alpha + une demi-journée hors projet).
+  await expect(page.locator('td div[title^="Jean Dupont"]').first()).toHaveAttribute('title', /, 4,5 j réels$/);
+  await page.screenshot({ path: process.env.SHOT_CAPACITY ?? 'test-results/plan-de-charge.png' });
+  await page.reload();
+  await expect(page.locator('td div[title*="30 j prévus"]')).toBeVisible();
 });

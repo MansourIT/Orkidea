@@ -30,6 +30,7 @@ import type {
 import type { CompanySettings } from '@shared/company';
 import type { CompanyLookup } from '@shared/entreprises';
 import type { RoadmapProject } from '@shared/feuille-de-route';
+import type { CapacityView } from '@shared/plan-de-charge';
 import type { BudgetLineInput, ProjectCost, ProjectDetail, ProjectInput, ProjectSummary } from '@shared/projets';
 import type { InvoiceLine, InvoiceSettings } from '@shared/factures';
 import type { AppSettings, MissionCalendarOverrides } from '@shared/settings';
@@ -123,6 +124,8 @@ export class Api {
   updateBudgetLine = (id: string, lineId: string, body: Partial<BudgetLineInput>) => this.send<ProjectDetail>('PATCH', `/api/admin/projects/${id}/lines/${lineId}`, body);
   deleteBudgetLine = (id: string, lineId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/lines/${lineId}`));
   addProjectCost = (id: string, body: Omit<ProjectCost, 'id'>) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/costs`, body);
+  capacity = (from: string, months: number) => this.get<CapacityView>('/api/admin/projects/capacity', { from, months: String(months) });
+  setCapacity = (body: { projectId: string; userId: string; month: string; days: number }) => this.send<{ ok: true }>('PUT', '/api/admin/projects/capacity', body);
   roadmap = () => this.get<RoadmapProject[]>('/api/admin/projects/roadmap');
   addMilestone = (id: string, body: { label: string; date: string }) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/milestones`, body);
   updateMilestone = (id: string, milestoneId: string, body: { label?: string; date?: string; done?: boolean }) =>

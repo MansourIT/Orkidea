@@ -2,7 +2,8 @@ import { createRoute } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../../env';
 import { today } from '../../core/clock';
-import { DateSchema, IdSchema, jsonBody, newRouter, ok, z } from '../../core/router';
+import { DateSchema, IdSchema, jsonBody, MonthSchema, newRouter, ok, z } from '../../core/router';
+import { loadSettings } from '../settings/settings.repository';
 import { requireAdmin, requireUser } from '../auth/auth.middleware';
 import * as svc from './projects.service';
 
@@ -48,6 +49,37 @@ projectRoutes.openapi(
 projectRoutes.openapi(
   createRoute({ method: 'get', path: '/roadmap', tags: ['Projets'], summary: 'Feuille de route : projets, jalons, dépendances', responses: { 200: ok('Feuille de route') } }),
   async (c) => c.json(await svc.roadmap(ctx(c)), 200),
+);
+
+projectRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/capacity',
+    tags: ['Projets'],
+    summary: 'Plan de charge : consultants × mois (prévu, réel des CRA, absences)',
+    request: { query: z.object({ from: MonthSchema, months: z.coerce.number().int().min(1).max(24).default(6) }) },
+    responses: { 200: ok('Plan de charge') },
+  }),
+  async (c) => {
+    const q = c.req.valid('query');
+    const region = (await loadSettings(c.env.DB)).calendar.holidayRegion;
+    return c.json(await svc.capacity(ctx(c), region, q.from, q.months), 200);
+  },
+);
+
+projectRoutes.openapi(
+  createRoute({
+    method: 'put',
+    path: '/capacity',
+    tags: ['Projets'],
+    summary: 'Jours prévus d’un consultant sur un projet pour un mois (0 supprime)',
+    request: { body: jsonBody(z.object({ projectId: IdSchema, userId: IdSchema, month: MonthSchema, days: z.number().min(0).max(31) })) },
+    responses: { 200: ok('Enregistré') },
+  }),
+  async (c) => {
+    await svc.setCapacity(ctx(c), c.req.valid('json'));
+    return c.json({ ok: true }, 200);
+  },
 );
 
 projectRoutes.openapi(

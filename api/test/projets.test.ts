@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoadmapProject } from '../../shared/feuille-de-route';
+import type { CapacityView } from '../../shared/plan-de-charge';
 import type { ProjectDetail, ProjectSummary } from '../../shared/projets';
 import type { ApiError, Timesheet } from '../../shared/types';
 import { ADMIN, CONSULTANT, MONTH, call, json, login } from './helpers';
@@ -122,5 +123,45 @@ describe('gestion de projets', () => {
     // Suppression du prédécesseur : la dépendance disparaît.
     await call(`${BASE}/${audit}`, { method: 'DELETE', cookie: admin });
     expect((await json<ProjectDetail>(await call(`${BASE}/${migration}`, { cookie: admin }))).dependsOn).toEqual([]);
+  });
+
+  it('plan de charge : prévu par mois, réel des CRA rattachés, absences, jours ouvrés', async () => {
+    const admin = await login(ADMIN);
+    const { id } = await json<{ id: string }>(await call(BASE, { method: 'POST', cookie: admin, body: { name: 'Refonte Beta', startDate: '2026-11-01', endDate: '2027-02-28', status: 'EN_COURS' } }));
+    await call(`${BASE}/${id}/missions`, { method: 'PUT', cookie: admin, body: { missionIds: ['m-beta'] } });
+
+    // CRA de novembre : 3 j sur Beta (projet), 1 j sur Alpha (hors projet, validation client en attente), 1 j de congé.
+    const cookie = await login(CONSULTANT);
+    await call(`/api/timesheets/${MONTH}`, {
+      method: 'PUT',
+      cookie,
+      body: {
+        entries: [
+          ...['2026-11-02', '2026-11-03', '2026-11-04'].map((date) => ({ date, activityId: 'a-beta-dev', quantity: 1 })),
+          { date: '2026-11-05', activityId: 'a-alpha-dev', quantity: 1 },
+          { date: '2026-11-06', activityId: 'abs-cp', quantity: 1 },
+        ],
+      },
+    });
+    await call(`/api/timesheets/${MONTH}/submit`, { method: 'POST', cookie });
+
+    const put = (month: string, days: number) => call(`${BASE}/capacity`, { method: 'PUT', cookie: admin, body: { projectId: id, userId: 'u-jd', month, days } });
+    expect((await put('2026-11', 18)).status).toBe(200);
+    expect((await put('2026-12', 10.5)).status).toBe(200);
+    expect((await put('2026-12', 0.3)).status).toBe(400);
+    expect((await call(`${BASE}/capacity`, { method: 'PUT', cookie: admin, body: { projectId: id, userId: 'inconnu', month: '2026-12', days: 2 } })).status).toBe(400);
+
+    const view = await json<CapacityView>(await call(`${BASE}/capacity?from=2026-11&months=3`, { cookie: admin }));
+    expect(view.months).toEqual([{ month: '2026-11', workingDays: 20 }, { month: '2026-12', workingDays: 22 }, { month: '2027-01', workingDays: 20 }]); // 1er janvier férié
+    expect(view.projects.map((p) => p.name)).toEqual(['Refonte Beta']);
+    const jd = view.consultants.find((c) => c.id === 'u-jd')!;
+    expect(jd.absences).toEqual({ '2026-11': 1 });
+    expect(jd.otherReal).toEqual({ '2026-11': 1 });
+    expect(jd.rows).toEqual([{ projectId: id, project: 'Refonte Beta', status: 'EN_COURS', planned: { '2026-11': 18, '2026-12': 10.5 }, real: { '2026-11': 3 } }]);
+
+    // 0 supprime l'affectation.
+    await put('2026-12', 0);
+    const after = await json<CapacityView>(await call(`${BASE}/capacity?from=2026-12&months=1`, { cookie: admin }));
+    expect(after.consultants.find((c) => c.id === 'u-jd')!.rows).toEqual([]);
   });
 });
