@@ -29,6 +29,7 @@ import type {
 } from '@shared/types';
 import type { CompanySettings } from '@shared/company';
 import type { CompanyLookup } from '@shared/entreprises';
+import type { BudgetLineInput, ProjectCost, ProjectDetail, ProjectInput, ProjectSummary } from '@shared/projets';
 import type { InvoiceLine, InvoiceSettings } from '@shared/factures';
 import type { AppSettings, MissionCalendarOverrides } from '@shared/settings';
 
@@ -109,6 +110,19 @@ export class Api {
   updateActivity = (id: string, body: { label?: string; code?: string; color?: string; active?: boolean }) =>
     this.send<{ id: string; label: string; code: string; color: string; active: boolean }>('PATCH', `/api/admin/activities/${id}`, body);
   missions = () => this.get<Mission[]>('/api/admin/missions');
+
+  // Projets (portefeuille, budget)
+  projects = () => this.get<ProjectSummary[]>('/api/admin/projects');
+  project = (id: string) => this.get<ProjectDetail>(`/api/admin/projects/${id}`);
+  createProject = (body: Partial<ProjectInput> & Pick<ProjectInput, 'name' | 'startDate' | 'endDate'>) => this.send<{ id: string }>('POST', '/api/admin/projects', body);
+  updateProject = (id: string, body: Partial<ProjectInput>) => this.send<ProjectDetail>('PATCH', `/api/admin/projects/${id}`, body);
+  deleteProject = (id: string) => firstValueFrom(this.http.delete<{ ok: true }>(`/api/admin/projects/${id}`));
+  setProjectMissions = (id: string, missionIds: string[]) => this.send<ProjectDetail>('PUT', `/api/admin/projects/${id}/missions`, { missionIds });
+  addBudgetLine = (id: string, body: BudgetLineInput) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/lines`, body);
+  updateBudgetLine = (id: string, lineId: string, body: Partial<BudgetLineInput>) => this.send<ProjectDetail>('PATCH', `/api/admin/projects/${id}/lines/${lineId}`, body);
+  deleteBudgetLine = (id: string, lineId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/lines/${lineId}`));
+  addProjectCost = (id: string, body: Omit<ProjectCost, 'id'>) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/costs`, body);
+  deleteProjectCost = (id: string, costId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/costs/${costId}`));
   createMission = (body: MissionInput & { consultantId: string; clientId: string; color?: string; activities?: string[] }) =>
     this.send<{ id: string }>('POST', '/api/admin/missions', body);
   updateMission = (id: string, body: Partial<MissionInput> & { active?: boolean; color?: string; addActivities?: string[] }) =>

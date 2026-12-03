@@ -50,6 +50,7 @@ describe('AdminLayout (menu vertical)', () => {
     expect(sectionOf('/admin/factures/f1')).toBe('factures');
     expect(sectionOf('/admin/modeles/t1')).toBe('contrats');
     expect(sectionOf('/admin/contrats/c1?x=1')).toBe('contrats');
+    expect(sectionOf('/admin/projets/p1')).toBe('projets');
   });
 
   it('menu groupé, section active, pastilles d’action', async () => {
@@ -58,7 +59,7 @@ describe('AdminLayout (menu vertical)', () => {
     await new Promise((r) => setTimeout(r));
     await f.whenStable();
     const groups = [...el.querySelectorAll('#menu-admin p')].map((p) => p.textContent!.trim());
-    expect(groups).toEqual(['Pilotage', 'Référentiel', 'Commercial', 'Configuration']);
+    expect(groups).toEqual(['Pilotage', 'Projets', 'Référentiel', 'Commercial', 'Configuration']);
     expect(el.querySelector('[aria-current="page"]')?.textContent).toContain('Clients');
     const links = [...el.querySelectorAll<HTMLAnchorElement>('#menu-admin a')];
     expect(links.find((a) => a.textContent!.includes('Missions'))!.getAttribute('href')).toBe('/admin?onglet=missions');

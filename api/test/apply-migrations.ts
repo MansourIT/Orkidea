@@ -17,6 +17,11 @@ beforeEach(async () => {
   vi.setSystemTime(new Date(TEST_NOW));
   await env.DB.batch(
     [
+      'DELETE FROM project_costs',
+      'DELETE FROM project_milestones',
+      'DELETE FROM project_missions',
+      'DELETE FROM budget_lines',
+      'DELETE FROM projects',
       'DELETE FROM entries',
       'DELETE FROM validations',
       'DELETE FROM interventions',

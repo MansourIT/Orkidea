@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 import { monthOf, todayInParis } from '@shared/dates';
 import { Api } from '../../core/api';
 
-export type AdminSection = 'cra' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
+export type AdminSection = 'cra' | 'projets' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
 
 interface NavItem {
   id: AdminSection;
@@ -17,6 +17,7 @@ interface NavItem {
 /** Menu de l'administration, regroupé par usage. L'adresse reste /admin?onglet=… (liens existants conservés). */
 export const ADMIN_NAV: { title: string; items: NavItem[] }[] = [
   { title: 'Pilotage', items: [{ id: 'cra', label: 'CRA du mois', icon: 'lucideCalendarDays' }] },
+  { title: 'Projets', items: [{ id: 'projets', label: 'Portefeuille', icon: 'lucideFolderKanban' }] },
   {
     title: 'Référentiel',
     items: [
@@ -43,6 +44,7 @@ export const sectionLabel = (s: AdminSection) => ALL.find((i) => i.id === s)!.la
 export function sectionOf(url: string): AdminSection {
   const path = url.split(/[?#]/)[0];
   if (path.startsWith('/admin/factures/')) return 'factures';
+  if (path.startsWith('/admin/projets/')) return 'projets';
   if (path.startsWith('/admin/contrats/') || path.startsWith('/admin/modeles/')) return 'contrats';
   const onglet = new URLSearchParams(url.split('?')[1]?.split('#')[0] ?? '').get('onglet');
   return isAdminSection(onglet) ? onglet : 'cra';
@@ -146,7 +148,7 @@ export class AdminLayout {
   );
   protected readonly active = computed(() => sectionOf(this.url()));
   protected readonly label = computed(() => sectionLabel(this.active()));
-  protected readonly detail = computed(() => /^\/admin\/(factures|contrats|modeles)\//.test(this.url()));
+  protected readonly detail = computed(() => /^\/admin\/(factures|contrats|modeles|projets)\//.test(this.url()));
 
   private readonly toClose = signal(0);
   private readonly overdue = signal(0);

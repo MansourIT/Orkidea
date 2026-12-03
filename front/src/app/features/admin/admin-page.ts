@@ -9,17 +9,19 @@ import { AdminMissions } from './admin-missions';
 import { AdminSettings } from './admin-settings';
 import { AdminTimesheets } from './admin-timesheets';
 import { AdminUsers } from './admin-users';
+import { AdminProjects } from '../projects/admin-projects';
 
 /** Back-office Orkidea : la section affichée est dans l'URL (?onglet=…), le menu est dans AdminLayout. */
 @Component({
   selector: 'app-admin-page',
-  imports: [AdminTimesheets, AdminUsers, AdminClients, AdminMissions, AdminContracts, AdminInvoices, AdminSettings],
+  imports: [AdminTimesheets, AdminProjects, AdminUsers, AdminClients, AdminMissions, AdminContracts, AdminInvoices, AdminSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="text-2xl font-bold sm:text-3xl">{{ title() }}</h1>
     <div class="mt-5">
       @switch (tab()) {
         @case ('cra') { <app-admin-timesheets /> }
+        @case ('projets') { <app-admin-projects /> }
         @case ('consultants') { <app-admin-users /> }
         @case ('clients') { <app-admin-clients /> }
         @case ('missions') { <app-admin-missions /> }

@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test';
+import { addMonths } from '../../shared/dates';
+import { adminState, monthFromNow } from './support';
+
+test.use({ storageState: adminState });
+
+/** Le parcours (parcours.spec) a laissé un CRA validé puis clôturé : 4 j sur la mission Alpha au TJM de 550 €. */
+test('projet : budget, réel automatique depuis les CRA, dépense, alertes, portefeuille', async ({ page }) => {
+  const start = `${monthFromNow(-1)}-01`;
+  const end = `${addMonths(monthFromNow(-1), 6)}-28`;
+
+  await page.goto('/admin?onglet=projets');
+  await expect(page.getByRole('heading', { name: 'Portefeuille', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  const form = page.getByRole('form', { name: 'Nouveau projet' });
+  await form.getByLabel('Nom du projet').fill('Refonte Alpha');
+  await form.getByLabel('Client').selectOption({ label: 'Client Alpha' });
+  await form.getByLabel('Début').fill(start);
+  await form.getByLabel('Fin prévue').fill(end);
+  await form.getByRole('button', { name: 'Créer' }).click();
+  await page.waitForURL(/\/admin\/projets\//);
+  await expect(page.getByRole('heading', { name: 'Refonte Alpha' })).toBeVisible();
+
+  // Ligne « Prestations internes » puis mission rattachée : le réel vient du CRA, sans saisie.
+  const newLine = page.getByRole('form', { name: 'Nouvelle ligne budgétaire' });
+  await newLine.getByLabel('Libellé').fill('Prestations internes');
+  await newLine.getByLabel('Budget (€)').fill('1500');
+  await newLine.getByRole('button', { name: 'Ajouter la ligne' }).click();
+  await page.getByRole('checkbox', { name: /Projet Alpha/ }).check();
+  await page.getByRole('button', { name: 'Enregistrer les missions' }).click();
+  const internal = page.getByRole('row').filter({ hasText: 'Prestations internes' }).first();
+  await expect(internal).toContainText(/2\s200,00/);
+  await internal.getByRole('button', { name: 'Prestations internes', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Jean Dupont · Projet Alpha' })).toContainText('4 j × 550 €');
+
+  // Dépense sur une ligne « Licences ».
+  await newLine.getByLabel('Catégorie').selectOption({ label: 'Licences et cloud' });
+  await newLine.getByLabel('Libellé').fill('Cloud');
+  await newLine.getByLabel('Budget (€)').fill('500');
+  await newLine.getByRole('button', { name: 'Ajouter la ligne' }).click();
+  const cost = page.getByRole('form', { name: 'Nouvelle dépense' });
+  await cost.getByLabel('Libellé').fill('Abonnement');
+  await cost.getByLabel('Montant (€)').fill('120');
+  await cost.getByRole('button', { name: 'Ajouter la dépense' }).click();
+  await expect(page.getByRole('row').filter({ hasText: /^Total/ })).toContainText(/2\s320,00/);
+
+  // 2 320 € consommés pour un budget de 2 000 € et 0 % d'avancement : dérive et dépassement.
+  await expect(page.getByRole('alert').filter({ hasText: 'du budget consommé pour 0 % d’avancement' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /^.*Atterrissage/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Nuageux' }).click();
+  await expect(page.getByRole('button', { name: 'Nuageux' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Portefeuille' }).click();
+  const row = page.getByRole('row').filter({ hasText: 'Refonte Alpha' });
+  await expect(row).toContainText('Nuageux');
+  await expect(row).toContainText(/2\s320 € \/ 2\s000 €/);
+  await expect(page.getByText('Refonte Alpha', { exact: true }).first()).toBeVisible();
+  await page.screenshot({ path: process.env.SHOT ?? 'test-results/portefeuille.png' });
+});

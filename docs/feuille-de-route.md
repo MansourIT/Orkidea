@@ -9,6 +9,31 @@
 - Facturation depuis les CRA validés : factures, avoirs, PDF, suivi des paiements, journal des ventes (lot A).
 - Fiche client pré-remplie depuis les registres publics (API Recherche d'entreprises : Sirene, RNE).
 
+## 0. Module « Gestion de projets » (branche `feature/gestion-projets`)
+
+Inspiré des outils de gestion de portefeuille de projets (PPM), avec un avantage propre : le réel se calcule tout seul depuis les CRA validés et les dépenses.
+
+**Lot 1 (fait sur la branche, pas en production)**
+- Portefeuille : indicateurs, filtres par statut, vue tableau ou cartes, création de projet.
+- Fiche projet :
+  - météo, statut, avancement, fin prévue ;
+  - lignes budgétaires (prévu, engagé, réel, reste à faire, atterrissage, écart) ;
+  - courbe cumulée ;
+  - dépenses réelles ;
+  - missions rattachées.
+- Réel « Prestations internes » = jours des CRA validés ou clôturés des missions rattachées × TJM.
+- Alertes :
+  - dérive : 20 points ou plus entre consommé et avancement ;
+  - dépassement de l'atterrissage ;
+  - TJM manquant ;
+  - CRA hors budget.
+- Migration `0007_projets.sql`. La table `project_milestones` est prévue pour la feuille de route.
+
+**Lots suivants**
+- Feuille de route : frise multi-projets, jalons, dépendances, export pour le comité.
+- Plan de charge : consultants × mois, prévu contre CRA.
+- Pilotage et arbitrage : matrice valeur / risque, demandes de projets.
+
 ## 1. Relances automatiques (sans IA)
 
 Priorité suggérée : la plus utile au quotidien. Elle ne transmet aucune donnée à un tiers en dehors des emails Brevo.

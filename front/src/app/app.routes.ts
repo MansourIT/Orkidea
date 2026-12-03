@@ -65,6 +65,12 @@ export const routes: Routes = [
             loadComponent: () => import('./features/contracts/contract-page').then((m) => m.ContractPage),
           },
           {
+            path: 'projets/:id',
+            title: T('Projet'),
+            data: { recreateOnParamChange: true },
+            loadComponent: () => import('./features/projects/project-page').then((m) => m.ProjectPage),
+          },
+          {
             path: 'factures/:id',
             title: T('Facture'),
             canDeactivate: [unsavedChangesGuard],
