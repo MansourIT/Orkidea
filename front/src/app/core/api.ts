@@ -31,6 +31,7 @@ import type { CompanySettings } from '@shared/company';
 import type { CompanyLookup } from '@shared/entreprises';
 import type { RoadmapProject } from '@shared/feuille-de-route';
 import type { CapacityView } from '@shared/plan-de-charge';
+import type { ProjectRequest, ProjectRequestInput } from '@shared/arbitrage';
 import type { BudgetLineInput, ProjectCost, ProjectDetail, ProjectInput, ProjectSummary } from '@shared/projets';
 import type { InvoiceLine, InvoiceSettings } from '@shared/factures';
 import type { AppSettings, MissionCalendarOverrides } from '@shared/settings';
@@ -124,6 +125,14 @@ export class Api {
   updateBudgetLine = (id: string, lineId: string, body: Partial<BudgetLineInput>) => this.send<ProjectDetail>('PATCH', `/api/admin/projects/${id}/lines/${lineId}`, body);
   deleteBudgetLine = (id: string, lineId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/lines/${lineId}`));
   addProjectCost = (id: string, body: Omit<ProjectCost, 'id'>) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/costs`, body);
+  projectRequests = () => this.get<ProjectRequest[]>('/api/admin/project-requests');
+  createProjectRequest = (body: Partial<ProjectRequestInput> & { title: string }) => this.send<ProjectRequest>('POST', '/api/admin/project-requests', body);
+  updateProjectRequest = (id: string, body: Partial<ProjectRequestInput>) => this.send<ProjectRequest>('PATCH', `/api/admin/project-requests/${id}`, body);
+  decideProjectRequest = (id: string, status: 'NOUVELLE' | 'A_L_ETUDE' | 'REFUSEE', note: string | null = null) =>
+    this.send<ProjectRequest>('POST', `/api/admin/project-requests/${id}/decision`, { status, note });
+  acceptProjectRequest = (id: string, body: { startDate: string; endDate: string; note: string | null }) =>
+    this.send<{ projectId: string }>('POST', `/api/admin/project-requests/${id}/accept`, body);
+  deleteProjectRequest = (id: string) => firstValueFrom(this.http.delete<{ ok: true }>(`/api/admin/project-requests/${id}`));
   capacity = (from: string, months: number) => this.get<CapacityView>('/api/admin/projects/capacity', { from, months: String(months) });
   setCapacity = (body: { projectId: string; userId: string; month: string; days: number }) => this.send<{ ok: true }>('PUT', '/api/admin/projects/capacity', body);
   roadmap = () => this.get<RoadmapProject[]>('/api/admin/projects/roadmap');

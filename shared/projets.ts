@@ -34,6 +34,10 @@ export interface ProjectInput {
   startDate: string;
   endDate: string;
   description: string | null;
+  /** Valeur pour le client ou l'entreprise, de 1 à 5 (null : non évaluée). */
+  value: number | null;
+  /** Risque de 1 à 5 (null : non évalué). */
+  risk: number | null;
 }
 
 export interface Project extends ProjectInput {

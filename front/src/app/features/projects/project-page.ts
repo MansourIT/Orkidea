@@ -18,6 +18,7 @@ import {
 import type { Mission } from '@shared/types';
 import { Api, apiError } from '../../core/api';
 import { Confirm } from '../../ui/confirm-dialog';
+import { SCALE_LABELS } from '@shared/arbitrage';
 import { STATUS_CLASSES, WEATHER, euros } from './project-ui';
 
 const toCents = (v: string | number) => Math.round(Number(String(v).replace(',', '.')) * 100);
@@ -72,6 +73,20 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
           <input id="pj-progress" type="range" min="0" max="100" step="5" class="w-full accent-orchid" [value]="d.progress" (input)="progress.set(+$any($event.target).value)" (change)="patch({ progress: +$any($event.target).value })" />
         </div>
         <div><label for="pj-end" class="label">Fin prévue</label><input id="pj-end" type="date" class="input py-1.5" [value]="d.endDate" (change)="patch({ endDate: $any($event.target).value })" /></div>
+        <div>
+          <label for="pj-value" class="label">Valeur</label>
+          <select id="pj-value" class="input w-36 py-1.5" (change)="patch({ value: scale($any($event.target).value) })">
+            <option value="" [selected]="d.value == null">Non évaluée</option>
+            @for (n of [1, 2, 3, 4, 5]; track n) { <option [value]="n" [selected]="d.value === n">{{ n }} – {{ valueLabels[n - 1] }}</option> }
+          </select>
+        </div>
+        <div>
+          <label for="pj-risk" class="label">Risque</label>
+          <select id="pj-risk" class="input w-36 py-1.5" (change)="patch({ risk: scale($any($event.target).value) })">
+            <option value="" [selected]="d.risk == null">Non évalué</option>
+            @for (n of [1, 2, 3, 4, 5]; track n) { <option [value]="n" [selected]="d.risk === n">{{ n }} – {{ riskLabels[n - 1] }}</option> }
+          </select>
+        </div>
       </section>
 
       @for (a of d.alerts; track a.kind) {
@@ -337,6 +352,9 @@ export class ProjectPage implements OnInit {
   protected readonly euro = euros;
   protected readonly date = frDate;
   protected readonly truthy = Boolean;
+  protected readonly valueLabels = SCALE_LABELS.value;
+  protected readonly riskLabels = SCALE_LABELS.risk;
+  protected readonly scale = (v: string) => (v ? Number(v) : null);
   protected readonly today = todayInParis();
 
   protected readonly kpis = computed(() => {

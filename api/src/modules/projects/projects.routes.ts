@@ -28,8 +28,10 @@ const ProjectFields = z.object({
   startDate: DateSchema,
   endDate: DateSchema,
   description: z.string().trim().max(2000).nullable(),
+  value: z.number().int().min(1).max(5).nullable(),
+  risk: z.number().int().min(1).max(5).nullable(),
 });
-const CreateProject = ProjectFields.partial({ clientId: true, leadId: true, kind: true, status: true, weather: true, progress: true, description: true }).refine(
+const CreateProject = ProjectFields.partial({ clientId: true, leadId: true, kind: true, status: true, weather: true, progress: true, description: true, value: true, risk: true }).refine(
   (p) => p.endDate >= p.startDate,
   { message: 'La fin doit être postérieure au début', path: ['endDate'] },
 );
@@ -89,6 +91,7 @@ projectRoutes.openapi(
     const id = await svc.createProject(ctx(c), {
       name: b.name, clientId: b.clientId ?? null, leadId: b.leadId ?? null, kind: b.kind ?? 'BUILD', status: b.status ?? 'CADRAGE',
       weather: b.weather ?? 'SOLEIL', progress: b.progress ?? 0, startDate: b.startDate, endDate: b.endDate, description: b.description ?? null,
+      value: b.value ?? null, risk: b.risk ?? null,
     });
     return c.json({ id }, 201);
   },

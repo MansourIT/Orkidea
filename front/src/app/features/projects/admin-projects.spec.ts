@@ -10,7 +10,7 @@ import { AdminProjects } from './admin-projects';
 const tick = () => new Promise((r) => setTimeout(r));
 const base = (over: Partial<ProjectSummary>): ProjectSummary => ({
   id: 'p1', name: 'Projet', clientId: 'c1', client: 'Client Alpha', leadId: null, lead: null, kind: 'BUILD', status: 'EN_COURS', weather: 'SOLEIL',
-  progress: 50, startDate: '2026-10-01', endDate: '2027-03-31', description: null, updatedAt: '',
+  progress: 50, startDate: '2026-10-01', endDate: '2027-03-31', description: null, value: null, risk: null, updatedAt: '',
   totals: { budget: 100_000_00, committed: 0, real: 40_000_00, remaining: 60_000_00, landing: 100_000_00 }, consumedPct: 40, alerts: [], ...over,
 });
 const PROJECTS = [

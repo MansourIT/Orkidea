@@ -48,8 +48,25 @@ Inspiré des outils de gestion de portefeuille de projets (PPM), avec un avantag
 - Total de l'équipe par mois.
 - Migration `0009_plan_de_charge.sql`.
 
-**Lots suivants**
-- Pilotage et arbitrage : matrice valeur / risque, demandes de projets.
+**Lot 4 (fait sur la branche) : pilotage et arbitrage**
+- Valeur et risque (de 1 à 5) sur chaque projet.
+- Demandes de projets :
+  - intitulé, client, demandeur, budget estimé, démarrage souhaité ;
+  - notes de valeur, d'urgence et de risque ;
+  - score de priorité sur 100 (valeur 50 %, urgence 30 %, faible risque 20 %).
+- Décisions possibles :
+  - mettre à l'étude ;
+  - refuser, avec un motif obligatoire ;
+  - rouvrir ;
+  - accepter : crée le projet en cadrage, avec une ligne « Budget estimé », la valeur et le risque.
+- Matrice valeur / risque des projets en cours et des demandes ouvertes, en quatre quadrants :
+  - à lancer ;
+  - à sécuriser ;
+  - gains rapides ;
+  - à questionner.
+- Migration `0010_arbitrage.sql`.
+
+**Pistes suivantes possibles** : tableau de bord du portefeuille pour le comité (export PDF), et historique des arbitrages.
 
 ## 1. Relances automatiques (sans IA)
 

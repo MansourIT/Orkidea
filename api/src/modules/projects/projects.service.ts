@@ -30,7 +30,7 @@ export interface ProjectCtx {
 }
 
 const COLUMNS = `p.id, p.name, p.client_id AS clientId, c.name AS client, p.lead_id AS leadId, u.name AS lead, p.kind, p.status, p.weather,
-  p.progress, p.start_date AS startDate, p.end_date AS endDate, p.description, p.updated_at AS updatedAt`;
+  p.progress, p.start_date AS startDate, p.end_date AS endDate, p.description, p.value, p.risk, p.updated_at AS updatedAt`;
 const FROM = 'FROM projects p LEFT JOIN clients c ON c.id = p.client_id LEFT JOIN users u ON u.id = p.lead_id';
 
 // ---------------------------------------------------------------- Lecture
@@ -214,17 +214,17 @@ export async function createProject(ctx: ProjectCtx, input: ProjectInput): Promi
   const id = newId();
   await ctx.db
     .prepare(
-      `INSERT INTO projects (id, name, client_id, lead_id, kind, status, weather, progress, start_date, end_date, description, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO projects (id, name, client_id, lead_id, kind, status, weather, progress, start_date, end_date, description, value, risk, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(id, input.name, input.clientId, input.leadId, input.kind, input.status, input.weather, input.progress, input.startDate, input.endDate, input.description, ctx.userId)
+    .bind(id, input.name, input.clientId, input.leadId, input.kind, input.status, input.weather, input.progress, input.startDate, input.endDate, input.description, input.value, input.risk, ctx.userId)
     .run();
   return id;
 }
 
 const FIELDS: Record<keyof ProjectInput, string> = {
   name: 'name', clientId: 'client_id', leadId: 'lead_id', kind: 'kind', status: 'status', weather: 'weather',
-  progress: 'progress', startDate: 'start_date', endDate: 'end_date', description: 'description',
+  progress: 'progress', startDate: 'start_date', endDate: 'end_date', description: 'description', value: 'value', risk: 'risk',
 };
 
 export async function updateProject(ctx: ProjectCtx, id: string, patch: Partial<ProjectInput>): Promise<ProjectDetail> {
