@@ -87,6 +87,8 @@ export interface BillingInput {
   interventions: Intervention[];
   rates: { daily: number | null; hourly: number | null; nightPct: number | null; weekendPct: number | null };
   region: HolidayRegion;
+  /** Notes de frais refacturables de la mission (montant HT en centimes). */
+  expenses?: Array<{ label: string; amountHt: number }>;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -134,6 +136,9 @@ export function buildInvoiceLines(input: BillingInput): { lines: InvoiceLine[]; 
         lines.push({ description: `Majoration week-end et jours fériés (${weekendPct} %)`, quantity: round2(special / 60), unit: 'heure', unitPrice: Math.round((hourly * weekendPct) / 100) });
       }
     }
+  }
+  for (const e of input.expenses ?? []) {
+    lines.push({ description: `Frais refacturés – ${e.label}`, quantity: 1, unit: 'forfait', unitPrice: e.amountHt });
   }
   return { lines, problems };
 }

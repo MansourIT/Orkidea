@@ -27,6 +27,7 @@ beforeEach(async () => {
       'DELETE FROM project_missions',
       'DELETE FROM budget_lines',
       'DELETE FROM projects',
+      'DELETE FROM expenses',
       'DELETE FROM entries',
       'DELETE FROM validations',
       'DELETE FROM interventions',

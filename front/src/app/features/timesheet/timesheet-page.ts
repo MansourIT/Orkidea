@@ -9,6 +9,7 @@ import { Api } from '../../core/api';
 import { Confirm } from '../../ui/confirm-dialog';
 import { StatusBadge } from '../../ui/status-badge';
 import { ActivityPanel } from './activity-panel';
+import { ExpensesPanel } from './expenses-panel';
 import { CalendarGrid } from './calendar-grid';
 import { StatusBanners } from './status-banners';
 import { TableView } from './table-view';
@@ -19,7 +20,7 @@ type View = 'calendrier' | 'tableau';
 /** Écran « Saisie des temps » (maquette TimeFlow adaptée aux règles CRA). */
 @Component({
   selector: 'app-timesheet-page',
-  imports: [RouterLink, NgIcon, StatusBadge, ActivityPanel, CalendarGrid, StatusBanners, TableView],
+  imports: [RouterLink, NgIcon, StatusBadge, ActivityPanel, ExpensesPanel, CalendarGrid, StatusBanners, TableView],
   providers: [TimesheetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)', '(document:keydown.escape)': 'onEscape($event)' },
@@ -168,6 +169,8 @@ type View = 'calendrier' | 'tableau';
             </div>
           </section>
         </div>
+
+        <app-expenses-panel class="mt-5 block" [month]="month()" />
       }
     }
 

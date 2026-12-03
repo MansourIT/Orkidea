@@ -118,6 +118,9 @@ describe('Admin : CRA du mois', () => {
     http.expectOne('/api/admin/timesheets/t1/events').flush([
       { action: 'SOUMISSION', actorType: 'consultant', actor: 'u-jd', fromStatus: 'BROUILLON', toStatus: 'SOUMIS', comment: null, createdAt: '2026-11-27T10:00:00Z' },
     ]);
+    http.expectOne('/api/admin/expenses/t1').flush([
+      { id: 'x1', date: '2026-11-12', category: 'TRANSPORT', description: 'Train Paris–Lyon', amountTtc: 12000, vat: 2000, amountHt: 10000, missionId: 'm-alpha', mission: 'Projet Alpha', rebillable: true, receipt: { name: 'billet.pdf', type: 'application/pdf', size: 1000 } },
+    ]);
     await tick();
     await f.whenStable();
     const drawer = document.querySelector('aside[role="dialog"]') as HTMLElement;
@@ -127,6 +130,8 @@ describe('Admin : CRA du mois', () => {
     expect(drawer.textContent).toContain('« OK »');
     expect(drawer.textContent).toContain('RAS');
     expect(drawer.textContent).toContain('Soumission');
+    expect(drawer.textContent).toContain('Train Paris–Lyon');
+    expect(drawer.querySelector('a[href="/api/admin/expenses/t1/x1/receipt"]')).not.toBeNull();
     expect(drawer.querySelectorAll('[role="listitem"]').length).toBeGreaterThanOrEqual(28);
     expect([...drawer.querySelectorAll('button')].some((b) => b.textContent!.includes('Clôturer'))).toBe(true);
   });

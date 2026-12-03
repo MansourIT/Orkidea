@@ -12,6 +12,7 @@ import { projectRoutes } from './modules/projects/projects.routes';
 import { requestRoutes } from './modules/projects/requests.routes';
 import { committeeRoutes } from './modules/projects/committee.routes';
 import { reminderRoutes } from './modules/reminders/reminders.routes';
+import { adminExpenseRoutes, expenseRoutes } from './modules/expenses/expenses.routes';
 import { authRoutes } from './modules/auth/auth.routes';
 import { timesheetRoutes } from './modules/timesheets/timesheets.routes';
 import { validationRoutes } from './modules/validation/validation.routes';
@@ -47,6 +48,8 @@ app.route('/api/admin/projects', projectRoutes);
 app.route('/api/admin/project-requests', requestRoutes);
 app.route('/api/admin/committee', committeeRoutes);
 app.route('/api/admin/reminders', reminderRoutes);
+app.route('/api/admin/expenses', adminExpenseRoutes);
+app.route('/api/expenses', expenseRoutes);
 app.route('/api/admin', adminRoutes);
 
 app.doc('/api/openapi.json', {

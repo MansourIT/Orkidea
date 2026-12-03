@@ -33,6 +33,7 @@ import type { RoadmapProject } from '@shared/feuille-de-route';
 import type { CapacityView } from '@shared/plan-de-charge';
 import type { ProjectRequest, ProjectRequestInput, RequestEvent } from '@shared/arbitrage';
 import type { CommitteeReport } from '@shared/comite';
+import type { Expense, ExpenseInput, ExpenseList } from '@shared/frais';
 import type { ReminderPreview, ReminderRun, ReminderSettings, SentReminder } from '@shared/relances';
 import type { BudgetLineInput, ProjectCost, ProjectDetail, ProjectInput, ProjectSummary } from '@shared/projets';
 import type { InvoiceLine, InvoiceSettings } from '@shared/factures';
@@ -127,6 +128,17 @@ export class Api {
   updateBudgetLine = (id: string, lineId: string, body: Partial<BudgetLineInput>) => this.send<ProjectDetail>('PATCH', `/api/admin/projects/${id}/lines/${lineId}`, body);
   deleteBudgetLine = (id: string, lineId: string) => firstValueFrom(this.http.delete<ProjectDetail>(`/api/admin/projects/${id}/lines/${lineId}`));
   addProjectCost = (id: string, body: Omit<ProjectCost, 'id'>) => this.send<ProjectDetail>('POST', `/api/admin/projects/${id}/costs`, body);
+  // Notes de frais (consultant)
+  expenses = (month: string) => this.get<ExpenseList>(`/api/expenses/${month}`);
+  createExpense = (month: string, body: ExpenseInput) => this.send<Expense>('POST', `/api/expenses/${month}`, body);
+  updateExpense = (month: string, id: string, body: ExpenseInput) => this.send<Expense>('PUT', `/api/expenses/${month}/${id}`, body);
+  deleteExpense = (month: string, id: string) => firstValueFrom(this.http.delete<{ ok: true }>(`/api/expenses/${month}/${id}`));
+  uploadReceipt = (month: string, id: string, file: File) =>
+    firstValueFrom(this.http.put<Expense>(`/api/expenses/${month}/${id}/receipt`, file, { params: { name: file.name }, headers: { 'content-type': file.type || 'application/octet-stream' } }));
+  receiptUrl = (month: string, id: string) => `/api/expenses/${month}/${id}/receipt`;
+  // Notes de frais (administration)
+  adminExpenses = (timesheetId: string) => this.get<Expense[]>(`/api/admin/expenses/${timesheetId}`);
+  adminReceiptUrl = (timesheetId: string, id: string) => `/api/admin/expenses/${timesheetId}/${id}/receipt`;
   reminderSettings = () => this.get<ReminderSettings>('/api/admin/reminders/settings');
   saveReminderSettings = (body: ReminderSettings) => this.send<ReminderSettings>('PUT', '/api/admin/reminders/settings', body);
   reminderPreview = () => this.get<ReminderPreview>('/api/admin/reminders/preview');

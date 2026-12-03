@@ -8,6 +8,7 @@ import { newId, sha256 } from '../../core/crypto';
 import { fail } from '../../core/errors';
 import { loadCompany, loadInvoiceSettings } from '../settings/settings.repository';
 import { renderInvoicePdf, type InvoicePdfData } from './invoice.pdf';
+import { rebillableExpenses } from '../expenses/expenses.service';
 
 export interface InvoiceCtx {
   db: D1Database;
@@ -70,7 +71,9 @@ async function computeLines(ctx: InvoiceCtx, m: MissionBilling, month: string) {
   const activities = acts.results as Array<{ label: string; days: number }>;
   const list = interventions.results as unknown as Intervention[];
   const onCallDays = (days.results[0] as { n: number }).n;
+  const expenses = await rebillableExpenses(ctx.db, ts.id, m.id);
   const built = buildInvoiceLines({
+    expenses,
     month,
     tjm: m.tjm,
     activities,
@@ -99,7 +102,8 @@ export async function billable(ctx: InvoiceCtx, month: string): Promise<Billable
       `SELECT DISTINCT m.id FROM missions m JOIN timesheets t ON t.consultant_id = m.consultant_id AND t.month = ?2
        WHERE t.status IN ('VALIDE', 'CLOTURE')
          AND (EXISTS (SELECT 1 FROM entries e JOIN activities a ON a.id = e.activity_id WHERE e.timesheet_id = t.id AND a.mission_id = m.id AND a.kind = 'travail')
-              OR EXISTS (SELECT 1 FROM on_call_days d WHERE d.timesheet_id = t.id AND d.mission_id = m.id))
+              OR EXISTS (SELECT 1 FROM on_call_days d WHERE d.timesheet_id = t.id AND d.mission_id = m.id)
+              OR EXISTS (SELECT 1 FROM expenses x WHERE x.timesheet_id = t.id AND x.mission_id = m.id AND x.rebillable = 1))
          AND NOT ${ALREADY_BILLED}
        ORDER BY m.label`,
     )

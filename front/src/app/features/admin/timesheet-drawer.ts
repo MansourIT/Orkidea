@@ -1,3 +1,5 @@
+import { EXPENSE_CATEGORY_LABELS, type Expense } from '@shared/frais';
+import { formatCents } from '@shared/factures';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
@@ -122,6 +124,20 @@ export interface DrawerData {
               <li class="text-xs text-ink-soft">{{ events() ? 'Aucun événement.' : 'Chargement…' }}</li>
             }
           </ol>
+
+          <h3 class="mt-6 mb-2 text-sm font-semibold">Notes de frais</h3>
+          <ul class="divide-y divide-slate-100 text-sm">
+            @for (e of expenses(); track e.id) {
+              <li class="flex items-center gap-3 py-2">
+                <span class="min-w-0 flex-1"><span class="font-medium">{{ e.description }}</span><span class="block text-xs text-ink-soft">{{ e.date.split('-').reverse().join('/') }} · {{ categoryLabels[e.category] }}{{ e.mission ? ' · ' + e.mission : '' }}{{ e.rebillable ? ' · refacturée' : '' }}</span></span>
+                <span class="font-semibold">{{ money(e.amountTtc) }}</span>
+                @if (e.receipt) { <a class="btn-ghost px-2 py-1 text-xs" [href]="api.adminReceiptUrl(d.id, e.id)" target="_blank" rel="noopener"><ng-icon name="lucidePaperclip" size="14" aria-hidden="true" /> Justificatif</a> }
+                @else if (e.category !== 'KILOMETRES') { <span class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">Sans justificatif</span> }
+              </li>
+            } @empty {
+              <li class="py-2 text-xs text-ink-soft">Aucune note de frais.</li>
+            }
+          </ul>
         } @else if (!error()) {
           <p class="flex items-center gap-2 text-ink-soft" role="status"><ng-icon name="lucideLoaderCircle" size="18" class="animate-spin" aria-hidden="true" /> Chargement…</p>
         }
@@ -145,6 +161,9 @@ export interface DrawerData {
   `,
 })
 export class TimesheetDrawer implements OnInit {
+  protected readonly expenses = signal<Expense[]>([]);
+  protected readonly categoryLabels = EXPENSE_CATEGORY_LABELS;
+  protected readonly money = formatCents;
   protected readonly api = inject(Api);
   private readonly confirm = inject(Confirm);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
@@ -213,8 +232,9 @@ export class TimesheetDrawer implements OnInit {
 
   private async load(): Promise<void> {
     try {
-      const [detail, events] = await Promise.all([this.api.timesheetDetail(this.data.id), this.api.timesheetEvents(this.data.id)]);
+      const [detail, events, expenses] = await Promise.all([this.api.timesheetDetail(this.data.id), this.api.timesheetEvents(this.data.id), this.api.adminExpenses(this.data.id)]);
       this.detail.set(detail);
+      this.expenses.set(expenses);
       this.events.set(events);
     } catch (err) {
       this.error.set(apiError(err).error);
