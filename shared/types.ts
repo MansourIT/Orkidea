@@ -121,6 +121,8 @@ export interface AdminTimesheetRow {
   workedDays: number;
   absenceDays: number;
   late: boolean;
+  /** Dernière relance automatique liée à ce CRA (consultant ou valideur). */
+  lastReminder: { rank: number; max: number; day: string; toValidator: boolean } | null;
 }
 
 export interface AdminTimesheetBoard {
@@ -364,6 +366,8 @@ export interface InvoiceDetail extends InvoiceSummary {
   related: { id: string; number: string | null; kind: InvoiceKind } | null;
   /** Données manquantes pour émettre (vendeur, client). */
   missing: string[];
+  /** Points à vérifier avant l'émission, non bloquants (email de facturation, montant, doublon de période…). */
+  warnings: string[];
   events: InvoiceEvent[];
 }
 

@@ -9,6 +9,7 @@ import { isoIn, nowIso } from '../../core/clock';
 import { newId, randomToken, sha256 } from '../../core/crypto';
 import { fail } from '../../core/errors';
 import type { Mail } from '../../core/mail';
+import { loadReminderSettings } from '../reminders/reminders.settings';
 import { getTimesheetById, listActivities, parseWorkedHolidays } from '../timesheets/timesheets.repository';
 import { MISSIONS_TO_VALIDATE_SQL, VALIDATION_TTL, toTimesheet, validationRequestMail, type ServiceCtx } from '../timesheets/timesheets.service';
 
@@ -31,13 +32,40 @@ export async function board(ctx: ServiceCtx, month: string): Promise<AdminTimesh
        ORDER BY u.name`,
     )
     .bind(month)
-    .all<Omit<AdminTimesheetRow, 'late'>>();
+    .all<Omit<AdminTimesheetRow, 'late' | 'lastReminder'>>();
+  const last = await lastReminders(ctx.db, month, results);
   return {
     month,
     workingDays: workingDays(month, region),
     deadline,
-    rows: results.map((r) => ({ ...r, late: ctx.today > deadline && LATE_STATUSES.has(r.status) })),
+    rows: results.map((r) => ({ ...r, late: ctx.today > deadline && LATE_STATUSES.has(r.status), lastReminder: last.get(r.consultantId) ?? null })),
   };
+}
+
+/**
+ * Dernière relance par consultant pour le mois : séries « fin:<consultant>:<mois> » et « retard:<consultant>:<mois> »,
+ * ou relances rattachées au CRA (rejet, valideur).
+ */
+async function lastReminders(db: D1Database, month: string, rows: { consultantId: string; id: string | null }[]): Promise<Map<string, NonNullable<AdminTimesheetRow['lastReminder']>>> {
+  const ids = rows.map((r) => r.id).filter((x): x is string => !!x);
+  const { results } = await db
+    .prepare(
+      `SELECT series, rank, kind, ref_id AS refId, day FROM reminders
+       WHERE series LIKE 'fin:%:' || ?1 OR series LIKE 'retard:%:' || ?1${ids.length ? ` OR ref_id IN (${ids.map(() => '?').join(',')})` : ''}
+       ORDER BY day, rank`,
+    )
+    .bind(month, ...ids)
+    .all<{ series: string; rank: number; kind: string; refId: string | null; day: string }>();
+  const settings = await loadReminderSettings(db);
+  const byTimesheet = new Map(rows.filter((r) => r.id).map((r) => [r.id!, r.consultantId]));
+  const out = new Map<string, NonNullable<AdminTimesheetRow['lastReminder']>>();
+  for (const r of results) {
+    const consultant = r.series.startsWith('fin:') || r.series.startsWith('retard:') ? r.series.split(':')[1] : r.refId ? byTimesheet.get(r.refId) : undefined;
+    if (!consultant) continue;
+    const max = r.kind === 'FIN_DE_MOIS' ? 1 : r.kind === 'VALIDATION' ? settings.validators.max : settings.consultants.max;
+    out.set(consultant, { rank: r.rank, max, day: r.day, toValidator: r.kind === 'VALIDATION' });
+  }
+  return out;
 }
 
 /** Détail d'un CRA : saisies, validations et activités (y compris archivées) du consultant. */
@@ -185,8 +213,11 @@ export async function reopen(ctx: ServiceCtx, admin: User, id: string, comment: 
   if (!res.meta.changes) throw fail(409, 'Le statut du CRA a changé entre-temps, rechargez la page');
 }
 
-/** Renvoie les demandes de validation en attente avec de nouveaux liens (les anciens deviennent invalides). */
-export async function resendValidations(ctx: ServiceCtx, admin: User, id: string): Promise<Mail[]> {
+/**
+ * Renvoie les demandes de validation en attente avec de nouveaux liens (les anciens deviennent invalides).
+ * `actorType` « systeme » pour les relances automatiques.
+ */
+export async function resendValidations(ctx: ServiceCtx, admin: Pick<User, 'id'>, id: string, actorType: 'admin' | 'systeme' = 'admin'): Promise<Mail[]> {
   const row = await requireTimesheet(ctx.db, id);
   if (row.status !== 'SOUMIS') throw fail(409, 'Seul un CRA en attente de validation peut être relancé');
   const consultant = await ctx.db.prepare('SELECT name FROM users WHERE id = ?').bind(row.consultant_id).first<{ name: string }>();
@@ -211,7 +242,7 @@ export async function resendValidations(ctx: ServiceCtx, admin: User, id: string
     auditStmt(ctx.db, {
       timesheetId: id,
       action: 'RELANCE',
-      actorType: 'admin',
+      actorType,
       actor: admin.id,
       from: 'SOUMIS',
       to: 'SOUMIS',

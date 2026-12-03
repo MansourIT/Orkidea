@@ -79,33 +79,32 @@ Inspiré des outils de gestion de portefeuille de projets (PPM), avec un avantag
 
 Le module est complet. Il passera en production avec la PR finale de la branche.
 
-## 1. Relances automatiques (sans IA)
+## 1. Relances automatiques, sans IA (fait sur la branche `feature/gestion-projets`)
 
-Priorité suggérée : la plus utile au quotidien. Elle ne transmet aucune donnée à un tiers en dehors des emails Brevo.
+Les emails passent par Brevo, et aucune donnée n'est envoyée à un autre tiers. Réglages dans **Administration → Pilotage → Relances**.
 
-**Existant** : l'échéance de dépôt (`submission.deadlineWorkingDay`, 3e jour ouvré par défaut) sert déjà au badge « en retard ». Le bouton « Relancer » des valideurs est manuel. La tâche planifiée quotidienne (3 h 17 UTC) ne fait que purger.
+- **Interrupteur général, désactivé par défaut.** L'aperçu des relances du jour reste visible pour vérifier avant d'activer.
+- **Relances :**
 
-**Règles proposées**, réglables dans Paramètres → Relances (chacune désactivable, avec un interrupteur général et une pause par consultant) :
-
-| Qui | Quand (par défaut) | Condition |
+| Qui | Quand (par défaut, modifiable) | Condition |
 |---|---|---|
-| Consultant | Veille du dernier jour ouvré du mois | CRA non soumis |
-| Consultant | Jour de l'échéance, puis tous les 2 jours ouvrés, 3 fois au plus | CRA non soumis |
-| Consultant | Lendemain d'un rejet | CRA rejeté non resoumis |
-| Valideur client | 2 jours ouvrés sans réponse, puis tous les 3 jours ouvrés, 3 fois au plus (le nouveau lien invalide l'ancien) | CRA en attente |
-| Admin | Copie de la dernière relance, avec la liste des retardataires | Après la 3e relance |
+| Consultant | Veille du dernier jour ouvré du mois, une fois | CRA du mois non soumis |
+| Consultant | Date limite de soumission, puis tous les 2 jours ouvrés, 3 fois au plus | CRA du mois précédent non soumis |
+| Consultant | Jour ouvré suivant le rejet, puis selon la même cadence | CRA rejeté non resoumis (motif rappelé) |
+| Valideur client | 2 jours ouvrés après la demande, puis tous les 3 jours ouvrés, 3 fois au plus | Validation en attente. Le nouveau lien invalide l'ancien, et la relance est tracée dans l'historique du CRA (« système ») |
+| Client | 1 jour après l'échéance, puis tous les 7 jours, 3 fois au plus | Facture émise ou envoyée, non payée, à l'email de facturation du client |
+| Admin | Copie quand une série atteint sa dernière relance, en cas d'échec d'envoi, ou si une facture échue n'a pas d'email de facturation | |
 
-**Moteur**
-- Une seconde tâche planifiée tourne les jours ouvrés vers 9 h, heure de Paris, jours fériés exclus.
-- Une fonction pure partagée (`shared/relances.ts`) décide des envois.
-- Une table `reminders` (CRA, destinataire, type, numéro) porte une contrainte d'unicité, pour qu'aucun email ne parte en double si la tâche est rejouée.
+- **Moteur :**
+  - tâche planifiée `13 8 * * 1-5` (UTC), soit environ 9 h à Paris l'hiver et 10 h l'été, jours fériés exclus ;
+  - calendrier dans `shared/relances.ts` ;
+  - journal `reminders` avec une clé (série, rang) : aucun doublon, même si l'envoi est rejoué ;
+  - un envoi en échec est retenté au passage suivant.
+- **Écran Relances :** réglages, aperçu des relances prévues aujourd'hui, bouton « Envoyer maintenant », journal des envois.
+- **Écran « CRA du mois » :** chaque consultant affiche « Relancé le 05/12 · 2/3 ».
+- **Migration** `0012_relances.sql`.
 
-**Côté admin**
-- Colonne « Dernière relance » (par exemple « 2/3, le 05/12 ») dans CRA du mois.
-- Chaque relance tracée dans le journal du CRA.
-- Aperçu des relances prévues au prochain passage.
-
-**Points à valider** : les cadences et plafonds, l'heure d'envoi, la copie admin. Le plan gratuit de Brevo (300 emails par jour) suffit.
+**Pas fait** : la pause des relances pour un consultant donné, prévue dans le plan. Il faut pour l'instant décocher le type de relance pour tout le monde.
 
 ## 2. Lot B : assistance IA sur les CRA (API Claude)
 
@@ -126,7 +125,9 @@ Exemples : relances rédigées selon le contexte, détection d'anomalies dans le
 
 ## 4. Lots D et E
 
-- **D** : contrôles automatiques avant émission des factures, et relances des factures impayées. Ces relances peuvent suivre des règles sur les échéances, sans IA.
+- **D** (fait sur la branche) :
+  - relances des factures impayées (voir le point 1) ;
+  - contrôles non bloquants avant l'émission : montant nul, ligne à zéro, client sans email de facturation, facture déjà émise pour la même mission et le même mois.
 - **E** : aide à la rédaction des contrats et assistant conversationnel (même prérequis de consentement que le lot B).
 
 ## 5. Pistes issues du comparatif avec Timizer

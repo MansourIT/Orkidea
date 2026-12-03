@@ -107,6 +107,17 @@ describe('Facturation', () => {
     expect(journal).toContain('27/11/2026;FA-2026-0001;Facture;Client Beta;Projet Beta;2026-11;2000,00;400,00;2400,00;11/01/2027;PAYEE;27/11/2026');
   });
 
+  it('contrôles avant émission : email de facturation absent signalé, sans bloquer', async () => {
+    const admin = await login(ADMIN);
+    await validatedBetaTimesheet(admin);
+    const { id } = await json<{ id: string }>(await call(BASE, { method: 'POST', cookie: admin, body: { missionId: 'm-beta', month: MONTH } }));
+    let inv = await json<InvoiceDetail>(await call(`${BASE}/${id}`, { cookie: admin }));
+    expect(inv.warnings).toEqual(['Pas d’email de facturation sur la fiche client : les rappels d’impayés automatiques ne pourront pas partir.']);
+    await call('/api/admin/clients/c-beta', { method: 'PATCH', cookie: admin, body: { invoiceEmail: 'compta@beta.example' } });
+    inv = await json<InvoiceDetail>(await call(`${BASE}/${id}`, { cookie: admin }));
+    expect(inv.warnings).toEqual([]);
+  });
+
   it('avoir : annule la facture, numérotation propre, la mission redevient facturable', async () => {
     const admin = await login(ADMIN);
     await validatedBetaTimesheet(admin);

@@ -88,6 +88,15 @@ const toLine = (l: EditLine): InvoiceLine => ({ description: l.description.trim(
           </div>
         </div>
       }
+      @if (draft && inv.warnings.length) {
+        <div class="alert-info mb-3" role="status">
+          <ng-icon name="lucideInfo" size="16" aria-hidden="true" />
+          <div>
+            <p class="font-medium">À vérifier avant l’émission :</p>
+            <ul class="mt-1 list-disc pl-5 text-sm">@for (w of inv.warnings; track w) { <li>{{ w }}</li> }</ul>
+          </div>
+        </div>
+      }
       @if (inv.related; as r) {
         <p class="mb-3 text-sm">
           {{ inv.kind === 'AVOIR' ? 'Avoir de la facture' : 'Annulée par l’avoir' }}

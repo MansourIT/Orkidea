@@ -251,6 +251,7 @@ export async function getInvoice(ctx: InvoiceCtx, id: string): Promise<InvoiceDe
     .bind(id)
     .all<InvoiceEvent>();
   const missing = r.status === 'BROUILLON' ? (await parties(ctx.db, r.client_id, await loadInvoiceSettings(ctx.db))).missing : [];
+  const warnings = r.status === 'BROUILLON' ? await draftWarnings(ctx.db, r) : [];
   return {
     ...toSummary(r, ctx.today),
     lines: JSON.parse(r.lines_json) as InvoiceLine[],
@@ -263,8 +264,25 @@ export async function getInvoice(ctx: InvoiceCtx, id: string): Promise<InvoiceDe
     updatedAt: r.updated_at,
     related: relatedRow ?? null,
     missing,
+    warnings,
     events,
   };
+}
+
+/** Contrôles avant émission, non bloquants : ils signalent ce qui gênerait le suivi ou paraîtrait anormal au client. */
+async function draftWarnings(db: D1Database, r: InvoiceRow): Promise<string[]> {
+  const out: string[] = [];
+  const lines = JSON.parse(r.lines_json) as InvoiceLine[];
+  if (r.kind === 'FACTURE' && r.total_ttc <= 0) out.push('Montant nul ou négatif : vérifiez les lignes.');
+  if (lines.some((l) => l.quantity === 0 || l.unitPrice === 0)) out.push('Une ligne a une quantité ou un prix à zéro.');
+  const client = await db.prepare('SELECT invoice_email AS email FROM clients WHERE id = ?').bind(r.client_id).first<{ email: string | null }>();
+  if (!client?.email) out.push('Pas d’email de facturation sur la fiche client : les rappels d’impayés automatiques ne pourront pas partir.');
+  const other = await db
+    .prepare(`SELECT number FROM invoices WHERE mission_id = ? AND month = ? AND kind = 'FACTURE' AND id <> ? AND status <> 'BROUILLON' LIMIT 1`)
+    .bind(r.mission_id, r.month, r.id)
+    .first<{ number: string }>();
+  if (other) out.push(`Une facture existe déjà pour cette mission et ce mois (${other.number}) : vérifiez qu’il ne s’agit pas d’un doublon.`);
+  return out;
 }
 
 // ---------------------------------------------------------------- Écriture

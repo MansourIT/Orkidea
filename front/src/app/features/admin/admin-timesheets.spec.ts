@@ -14,7 +14,7 @@ import { ACTIVITIES, timesheet } from '../timesheet/test-data';
 const tick = () => new Promise((r) => setTimeout(r));
 const month = monthOf(todayInParis());
 const row = (p: Partial<AdminTimesheetRow>): AdminTimesheetRow => ({
-  consultantId: 'u', consultant: 'X', consultantEmail: 'x@example.com', id: null, status: 'NON_COMMENCE', submittedAt: null, validatedAt: null, workedDays: 0, absenceDays: 0, late: false, ...p,
+  consultantId: 'u', consultant: 'X', consultantEmail: 'x@example.com', id: null, status: 'NON_COMMENCE', submittedAt: null, validatedAt: null, workedDays: 0, absenceDays: 0, late: false, lastReminder: null, ...p,
 });
 const BOARD: AdminTimesheetBoard = {
   month,

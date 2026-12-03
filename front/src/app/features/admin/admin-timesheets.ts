@@ -114,6 +114,9 @@ const KPIS: Kpi[] = [
                   <app-status-badge [status]="r.status" />
                   @if (r.late) { <span class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">En retard</span> }
                 </span>
+                @if (r.lastReminder; as lr) {
+                  <span class="mt-1 block text-xs text-ink-soft">Relancé{{ lr.toValidator ? ' (valideur)' : '' }} le {{ shortDate(lr.day) }} · {{ lr.rank }}/{{ lr.max }}</span>
+                }
               </td>
               <td class="px-4 py-3">
                 <div class="flex h-2 overflow-hidden rounded-full bg-slate-100" [attr.aria-label]="progressLabel(r)" role="img">
@@ -184,6 +187,7 @@ const KPIS: Kpi[] = [
   `,
 })
 export class AdminTimesheets {
+  protected readonly shortDate = (d: string) => d.slice(8, 10) + '/' + d.slice(5, 7);
   protected readonly api = inject(Api);
   private readonly confirm = inject(Confirm);
   private readonly dialog = inject(Dialog);

@@ -48,10 +48,12 @@
 			}
 		}
 	],
-	// Tâche quotidienne (UTC) : purge des sessions et liens expirés.
+	// Tâches planifiées (UTC) : purge quotidienne des sessions et liens expirés ;
+	// relances automatiques les jours ouvrés (≈ 9 h à Paris l'hiver, 10 h l'été).
 	"triggers": {
 		"crons": [
-			"17 3 * * *"
+			"17 3 * * *",
+			"13 8 * * 1-5"
 		]
 	},
 	"routes": [

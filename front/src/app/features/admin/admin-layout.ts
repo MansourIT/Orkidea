@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 import { monthOf, todayInParis } from '@shared/dates';
 import { Api } from '../../core/api';
 
-export type AdminSection = 'cra' | 'projets' | 'feuille-de-route' | 'plan-de-charge' | 'arbitrage' | 'comite' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
+export type AdminSection = 'cra' | 'relances' | 'projets' | 'feuille-de-route' | 'plan-de-charge' | 'arbitrage' | 'comite' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
 
 interface NavItem {
   id: AdminSection;
@@ -16,7 +16,13 @@ interface NavItem {
 
 /** Menu de l'administration, regroupé par usage. L'adresse reste /admin?onglet=… (liens existants conservés). */
 export const ADMIN_NAV: { title: string; items: NavItem[] }[] = [
-  { title: 'Pilotage', items: [{ id: 'cra', label: 'CRA du mois', icon: 'lucideCalendarDays' }] },
+  {
+    title: 'Pilotage',
+    items: [
+      { id: 'cra', label: 'CRA du mois', icon: 'lucideCalendarDays' },
+      { id: 'relances', label: 'Relances', icon: 'lucideBellRing' },
+    ],
+  },
   {
     title: 'Projets',
     items: [
