@@ -183,4 +183,29 @@ test.describe.serial('Cycle de vie d’un CRA', () => {
     await admin.getByRole('navigation', { name: 'Fil d’Ariane' }).getByRole('link', { name: 'Factures' }).click();
     await expect(admin.getByRole('row').filter({ hasText: 'FA-' })).toContainText('Payée');
   });
+
+  test('admin : export comptable de l’année, facture et règlement lettrés', async ({ browser }) => {
+    const admin = await (await browser.newContext({ storageState: adminState })).newPage();
+    await admin.goto('/admin');
+    await admin.getByRole('navigation', { name: 'Menu d’administration' }).getByRole('link', { name: 'Export comptable' }).click();
+    await expect(admin.getByRole('heading', { name: 'Export comptable', level: 1 })).toBeVisible();
+    const year = new Date().getFullYear(); // facture émise et payée aujourd'hui
+    await admin.getByRole('button', { name: `Année ${year}` }).click();
+    const journals = admin.getByRole('table', { name: 'Synthèse par journal' });
+    await expect(journals.getByRole('row', { name: /VT Ventes/ })).toContainText('2\u202f640,00');
+    await expect(journals.getByRole('row', { name: /BQ Banque/ })).toContainText('2\u202f640,00');
+    await admin.screenshot({ path: process.env.SHOT_COMPTA ?? 'test-results/comptabilite.png', fullPage: true });
+
+    const download = admin.waitForEvent('download');
+    await admin.getByRole('link', { name: /^Télécharger/ }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`987654321FEC${year}1231.txt`);
+    const rows = (await (await admin.request.get(`/api/admin/accounting/export?from=${year}-01-01&to=${year}-12-31`)).text()).trimEnd().split('\r\n').map((r) => r.split('\t'));
+    expect(rows[0]).toHaveLength(18);
+    const lettered = rows.filter((r) => r[4] === '411000' && r[8].endsWith('-0001'));
+    expect(lettered.map((r) => [r[0], r[6], r[11], r[12], r[13]])).toEqual([
+      ['VT', 'CCLIENTALPHA', '2640,00', '0,00', 'A'],
+      ['BQ', 'CCLIENTALPHA', '0,00', '2640,00', 'A'],
+    ]);
+  });
 });

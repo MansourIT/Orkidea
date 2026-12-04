@@ -1,3 +1,4 @@
+import type { AccountingPreview, AccountingSettings } from '@shared/comptabilite';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -139,6 +140,10 @@ export class Api {
   // Notes de frais (administration)
   adminExpenses = (timesheetId: string) => this.get<Expense[]>(`/api/admin/expenses/${timesheetId}`);
   adminReceiptUrl = (timesheetId: string, id: string) => `/api/admin/expenses/${timesheetId}/${id}/receipt`;
+  accountingSettings = () => this.get<AccountingSettings>('/api/admin/accounting/settings');
+  saveAccountingSettings = (body: AccountingSettings) => this.send<AccountingSettings>('PUT', '/api/admin/accounting/settings', body);
+  accountingPreview = (from: string, to: string) => this.get<AccountingPreview>('/api/admin/accounting/preview', { from, to });
+  accountingExportUrl = (from: string, to: string) => `/api/admin/accounting/export?from=${from}&to=${to}`;
   reminderSettings = () => this.get<ReminderSettings>('/api/admin/reminders/settings');
   saveReminderSettings = (body: ReminderSettings) => this.send<ReminderSettings>('PUT', '/api/admin/reminders/settings', body);
   reminderPreview = () => this.get<ReminderPreview>('/api/admin/reminders/preview');

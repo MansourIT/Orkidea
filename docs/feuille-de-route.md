@@ -138,7 +138,9 @@ Orkidea se distingue par un cycle complet dans un seul outil (contrat, CRA, fact
 
 1. **Relances automatiques** : voir le point 1.
 2. **Notes de frais** : fait (branche `feature/gestion-projets`). Dépenses saisies sous le CRA du mois (date, catégorie, TTC, TVA, mission), justificatif photo ou PDF de 5 Mo au plus dans R2, figées à la soumission du CRA, visibles dans le panneau de détail de l'administration. Les dépenses marquées « refacturer » sont ajoutées au montant HT sur la facture de la mission du mois. Reste à faire : lecture automatique du montant et de la TVA sur la photo (même prérequis de consentement que le lot B).
-3. **Export ou connexion à l'outil comptable** (Pennylane, Qonto, Tiime, ou un export FEC), utile aussi pour le lot C.
+3. **Export comptable** : fait (branche `feature/gestion-projets`), menu Commercial → Export comptable. Pour une période : écritures des ventes (factures et avoirs émis), des règlements reçus (lettrés avec leur facture) et des notes de frais des CRA soumis, au format FEC (18 colonnes, tabulations) que Pennylane, Tiime, Qonto ou le cabinet importent. Plan comptable et codes journaux modifiables ; comptes auxiliaires dérivés du nom du client (C…) ou du consultant (S…). Ce fichier ne remplace pas le FEC légal de la société, produit par son logiciel comptable.
+   - À faire valider par l'expert-comptable : les comptes proposés (706000, 708500, 445710, 512000, 445660, 421000, 6251/6256/628) et le traitement des notes de frais en portage.
+   - Reste possible : connexion directe par API à l'outil comptable, une fois l'outil choisi (lien avec le lot C).
 4. **Signature électronique du CRA** par le client. Aujourd'hui, la validation est un clic horodaté et tracé, pas une signature eIDAS. Il faudrait passer par un prestataire de signature, par exemple Yousign, ce qui implique un coût et un sous-traitant de plus.
 5. **Conformité des sous-traitants** (attestations URSSAF, Kbis, RC Pro, avec relances), seulement si Orkidea fait appel à des sous-traitants.
 

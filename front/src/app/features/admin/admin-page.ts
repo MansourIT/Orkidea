@@ -15,11 +15,12 @@ import { ProjectCapacity } from '../projects/project-capacity';
 import { ProjectArbitrage } from '../projects/project-arbitrage';
 import { ProjectCommittee } from '../projects/project-committee';
 import { AdminReminders } from '../reminders/admin-reminders';
+import { AdminAccounting } from '../accounting/admin-accounting';
 
 /** Back-office Orkidea : la section affichée est dans l'URL (?onglet=…), le menu est dans AdminLayout. */
 @Component({
   selector: 'app-admin-page',
-  imports: [AdminTimesheets, AdminProjects, ProjectRoadmap, ProjectCapacity, ProjectArbitrage, ProjectCommittee, AdminReminders, AdminUsers, AdminClients, AdminMissions, AdminContracts, AdminInvoices, AdminSettings],
+  imports: [AdminTimesheets, AdminProjects, ProjectRoadmap, ProjectCapacity, ProjectArbitrage, ProjectCommittee, AdminReminders, AdminUsers, AdminClients, AdminMissions, AdminContracts, AdminInvoices, AdminAccounting, AdminSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="text-2xl font-bold sm:text-3xl print:text-xl">{{ title() }}</h1>
@@ -37,6 +38,7 @@ import { AdminReminders } from '../reminders/admin-reminders';
         @case ('missions') { <app-admin-missions /> }
         @case ('contrats') { <app-admin-contracts /> }
         @case ('factures') { <app-admin-invoices /> }
+        @case ('comptabilite') { <app-admin-accounting /> }
         @case ('parametres') { <app-admin-settings /> }
       }
     </div>

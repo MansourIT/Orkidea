@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 import { monthOf, todayInParis } from '@shared/dates';
 import { Api } from '../../core/api';
 
-export type AdminSection = 'cra' | 'relances' | 'projets' | 'feuille-de-route' | 'plan-de-charge' | 'arbitrage' | 'comite' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
+export type AdminSection = 'cra' | 'relances' | 'projets' | 'feuille-de-route' | 'plan-de-charge' | 'arbitrage' | 'comite' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'comptabilite' | 'parametres';
 
 interface NavItem {
   id: AdminSection;
@@ -46,6 +46,7 @@ export const ADMIN_NAV: { title: string; items: NavItem[] }[] = [
     items: [
       { id: 'contrats', label: 'Contrats', icon: 'lucideFileText' },
       { id: 'factures', label: 'Factures', icon: 'lucideReceipt' },
+      { id: 'comptabilite', label: 'Export comptable', icon: 'lucideCalculator' },
     ],
   },
   { title: 'Configuration', items: [{ id: 'parametres', label: 'Paramètres', icon: 'lucideSettings' }] },
