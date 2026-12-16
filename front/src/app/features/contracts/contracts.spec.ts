@@ -30,11 +30,15 @@ describe('Modèles de contrat (front)', () => {
     await f.whenStable();
     const el = f.nativeElement as HTMLElement;
     const submit = () => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Créer et ouvrir'))!.click();
+    // Départ depuis la démonstration (les trames de référence sont proposées par défaut), nom effacé.
+    [...el.querySelectorAll('label')].find((l) => l.textContent!.includes('Modèle de démonstration'))!.querySelector('input')!.click();
+    const name = el.querySelector<HTMLInputElement>('#tpl-name')!;
+    name.value = '';
+    name.dispatchEvent(new Event('input'));
     submit();
     await f.whenStable();
     expect(el.textContent).toContain('Donnez un nom au modèle.');
     http.expectNone({ method: 'POST' });
-    const name = el.querySelector<HTMLInputElement>('#tpl-name')!;
     name.value = 'Régie';
     name.dispatchEvent(new Event('input'));
     submit();

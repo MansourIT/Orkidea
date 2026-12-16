@@ -5,9 +5,10 @@ import { onError } from './core/errors';
 import { newRouter } from './core/router';
 import { scheduled } from './cron';
 import { adminRoutes } from './modules/admin/admin.routes';
-import { contractRoutes } from './modules/contracts/contracts.routes';
+import { contractRoutes, publicContractRoutes } from './modules/contracts/contracts.routes';
 import { templateRoutes } from './modules/contracts/templates.routes';
 import { invoiceRoutes } from './modules/invoices/invoices.routes';
+import { missionWorkflowRoutes } from './modules/mission-workflow/mission-workflow.routes';
 import { authRoutes } from './modules/auth/auth.routes';
 import { timesheetRoutes } from './modules/timesheets/timesheets.routes';
 import { validationRoutes } from './modules/validation/validation.routes';
@@ -36,9 +37,11 @@ app.use('/api/openapi.json', async (c, next) => (c.env.API_DOCS === 'true' ? nex
 app.get('/api/health', (c) => c.json({ ok: true }));
 app.route('/api/auth', authRoutes);
 app.route('/api/public/validations', validationRoutes);
+app.route('/api/public/contracts', publicContractRoutes);
 app.route('/api/admin/contract-templates', templateRoutes);
 app.route('/api/admin/contracts', contractRoutes);
 app.route('/api/admin/invoices', invoiceRoutes);
+app.route('/api/admin/mission-workflow', missionWorkflowRoutes);
 app.route('/api/admin', adminRoutes);
 
 app.doc('/api/openapi.json', {

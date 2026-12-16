@@ -61,7 +61,8 @@ const toLine = (l: EditLine): InvoiceLine => ({ description: l.description.trim(
               <ng-icon name="lucideLock" size="14" aria-hidden="true" /> Émettre
             </button>
           } @else {
-            <a class="btn-secondary py-1.5 text-sm" [href]="pdfUrl()" download><ng-icon name="lucideDownload" size="14" aria-hidden="true" /> PDF</a>
+            <a class="btn-secondary py-1.5 text-sm" [href]="pdfUrl()" download title="PDF lisible avec la facture structurée (XML) intégrée"><ng-icon name="lucideDownload" size="14" aria-hidden="true" /> PDF Factur-X</a>
+            <a class="btn-ghost py-1.5 text-sm" [href]="xmlUrl()" download title="Facture structurée seule, au format CII (profil EN 16931)">XML</a>
             @if (inv.kind === 'FACTURE' && inv.status === 'EMISE') {
               <button type="button" class="btn-secondary py-1.5 text-sm" (click)="sent()"><ng-icon name="lucideSend" size="14" aria-hidden="true" /> Marquer envoyée</button>
             }
@@ -206,6 +207,7 @@ export class InvoicePage implements OnInit, HasUnsavedChanges {
   protected readonly unitLabel = (u: InvoiceUnit) => this.units.find((x) => x.value === u)?.label ?? u;
   protected readonly rowTotal = (l: EditLine) => lineTotal(toLine(l));
   protected readonly pdfUrl = computed(() => this.api.invoicePdfUrl(this.id()));
+  protected readonly xmlUrl = computed(() => this.api.invoiceXmlUrl(this.id()));
   protected readonly missingSeller = computed(() => (this.invoice()?.missing ?? []).some((m) => m.includes('Paramètres')));
   protected readonly missingClient = computed(() => (this.invoice()?.missing ?? []).some((m) => m.includes('client')));
 

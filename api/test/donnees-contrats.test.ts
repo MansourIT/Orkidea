@@ -99,3 +99,52 @@ describe('Données des contrats de prestation', () => {
     expect(users.find((u) => u.id === 'u-admin')?.qualification).toBeNull();
   });
 });
+
+describe('Archivage des clients', () => {
+  it('archive sans supprimer : masqué de la liste, plus de nouvelle mission', async () => {
+    const admin = await login(ADMIN);
+    const { id } = await json<{ id: string }>(await call('/api/admin/clients', { method: 'POST', cookie: admin, body: { name: 'Client à archiver' } }));
+    expect((await call(`/api/admin/clients/${id}/archive`, { method: 'POST', cookie: admin })).status).toBe(200);
+
+    const list = await json<Client[]>(await call('/api/admin/clients', { cookie: admin }));
+    expect(list.map((c) => c.id)).not.toContain(id);
+    expect(list.map((c) => c.id)).toContain('c-beta');
+
+    // Déjà archivé : introuvable ; une nouvelle mission sur ce client est refusée.
+    expect((await call(`/api/admin/clients/${id}/archive`, { method: 'POST', cookie: admin })).status).toBe(404);
+    const mission = await call('/api/admin/missions', { method: 'POST', cookie: admin, body: { consultantId: 'u-jd', clientId: id, label: 'X', startDate: '2026-12-01' } });
+    expect(mission.status).toBe(400);
+  });
+
+  it('liste des archivés et restauration', async () => {
+    const admin = await login(ADMIN);
+    const { id } = await json<{ id: string }>(await call('/api/admin/clients', { method: 'POST', cookie: admin, body: { name: 'Client à restaurer' } }));
+    await call(`/api/admin/clients/${id}/archive`, { method: 'POST', cookie: admin });
+
+    const archived = await json<Client[]>(await call('/api/admin/clients?archived=1', { cookie: admin }));
+    const row = archived.find((c) => c.id === id);
+    expect(row?.archivedAt).toBeTruthy();
+    expect(archived.map((c) => c.id)).not.toContain('c-beta');
+
+    expect((await call(`/api/admin/clients/${id}/restore`, { method: 'POST', cookie: admin })).status).toBe(200);
+    expect((await json<Client[]>(await call('/api/admin/clients', { cookie: admin }))).map((c) => c.id)).toContain(id);
+    expect((await json<Client[]>(await call('/api/admin/clients?archived=1', { cookie: admin }))).map((c) => c.id)).not.toContain(id);
+    // Client non archivé : rien à restaurer.
+    expect((await call(`/api/admin/clients/${id}/restore`, { method: 'POST', cookie: admin })).status).toBe(404);
+  });
+
+  it('refusé tant que le client a des missions actives', async () => {
+    const admin = await login(ADMIN);
+    const res = await call('/api/admin/clients/c-beta/archive', { method: 'POST', cookie: admin });
+    expect(res.status).toBe(409);
+    expect((await json<ApiError>(res)).error).toMatch(/mission active/);
+    expect((await json<Client[]>(await call('/api/admin/clients', { cookie: admin }))).map((c) => c.id)).toContain('c-beta');
+  });
+
+  it('réservé à l’administration', async () => {
+    const consultant = await login(CONSULTANT);
+    expect((await call('/api/admin/clients/c-beta/archive', { method: 'POST', cookie: consultant })).status).toBe(403);
+    expect((await call('/api/admin/clients/c-beta/restore', { method: 'POST', cookie: consultant })).status).toBe(403);
+    expect((await call('/api/admin/clients?archived=1', { cookie: consultant })).status).toBe(403);
+  });
+});

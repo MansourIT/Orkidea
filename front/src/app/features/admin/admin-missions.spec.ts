@@ -42,9 +42,10 @@ describe('Admin : missions', () => {
     http.verify();
   });
 
-  async function render() {
+  async function render(drafts: unknown[] = []) {
     const f = TestBed.createComponent(AdminMissions);
     f.detectChanges();
+    http.expectOne('/api/admin/mission-workflow/drafts').flush(drafts);
     http.expectOne('/api/admin/missions').flush(MISSIONS);
     http.expectOne('/api/admin/users').flush([
       { id: 'u-jd', name: 'Jean Dupont', email: 'jd@x.fr', role: 'consultant', active: true },
@@ -102,6 +103,16 @@ describe('Admin : missions', () => {
     [...el.querySelectorAll('label')].find((l) => l.textContent!.includes('Désactivées'))!.querySelector('input')!.click();
     await f.whenStable();
     expect(labels(el)).toEqual(['Projet Ancien']);
+  });
+
+  it('« Nouvelle mission » ouvre l’assistant ; les brouillons se reprennent', async () => {
+    const { el } = await render([{ id: 'd1', title: 'Client Beta · Factory', step: 2, updatedAt: '2026-11-30T10:00:00Z' }]);
+    const link = [...el.querySelectorAll('a')].find((a) => a.textContent!.includes('Nouvelle mission'))!;
+    expect(link.getAttribute('href')).toBe('/admin/nouvelle-mission');
+    expect(el.textContent).toContain('Missions en cours de création');
+    expect(el.textContent).toContain('Client Beta · Factory');
+    const resume = [...el.querySelectorAll('a')].find((a) => a.textContent!.includes('Reprendre'))!;
+    expect(resume.getAttribute('href')).toBe('/admin/nouvelle-mission?brouillon=d1');
   });
 
   it('clic sur une mission : panneau latéral avec le formulaire en sections', async () => {

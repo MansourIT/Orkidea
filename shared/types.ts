@@ -142,6 +142,8 @@ export interface AdminUser extends User {
   active: boolean;
   /** Qualification du consultant, reprise dans les contrats (ex. « Architecte logiciel »). */
   qualification: string | null;
+  /** Dernière connexion (liste des utilisateurs uniquement). */
+  lastLoginAt?: string | null;
 }
 
 export interface Client {
@@ -159,10 +161,47 @@ export interface Client {
   /** N° de TVA intracommunautaire et destinataire des factures. */
   vatNumber: string | null;
   invoiceEmail: string | null;
+  /** Date d'archivage (présente uniquement dans la liste des clients archivés). */
+  archivedAt?: string | null;
 }
 
 /** Champs modifiables d'un client (création et modification). */
 export type ClientInput = Omit<Client, 'id'>;
+
+/** Assistant « Nouvelle mission » : client et consultant existants (id) ou créés avec la mission. */
+export type DossierClient = { id: string } | { create: ClientInput };
+export type DossierConsultant = { id: string } | { create: { name: string; email: string; qualification: string | null } };
+
+/** Champs de la mission saisis dans l'assistant (les autres gardent leur valeur par défaut). */
+export type DossierMission = Pick<
+  Mission,
+  'label' | 'startDate' | 'endDate' | 'tjm' | 'purpose' | 'location' | 'paymentTermsDays' | 'purchaseOrder' | 'clientValidation' | 'validatorName' | 'validatorEmail'
+>;
+
+export interface MissionDossierInput {
+  client: DossierClient;
+  consultant: DossierConsultant;
+  mission: DossierMission;
+  /** Brouillon à supprimer une fois la mission créée. */
+  draftId?: string;
+}
+
+export interface MissionDossierCreated {
+  missionId: string;
+  clientId: string;
+  consultantId: string;
+}
+
+/** Brouillon de l'assistant ; `data` est l'état de l'écran, stocké tel quel par l'API. */
+export interface MissionDraftSummary {
+  id: string;
+  title: string;
+  step: number;
+  updatedAt: string;
+}
+export interface MissionDraft<T = unknown> extends MissionDraftSummary {
+  data: T;
+}
 
 export interface Mission extends MissionCalendarOverrides {
   id: string;
@@ -321,6 +360,30 @@ export interface ContractDetail extends ContractSummary {
   signedPdfSha256: string | null;
   cancelReason: string | null;
   events: ContractEvent[];
+  /** Dernière demande de signature envoyée au client (null si aucune). */
+  signature: SignatureRequestView | null;
+  /** Fiches dont proviennent les données (pour compléter une information manquante). */
+  parties: { clientId: string; consultantId: string };
+}
+
+export type SignatureRequestStatus = 'EN_ATTENTE' | 'SIGNE' | 'REMPLACE' | 'ANNULE';
+
+/** Envoi du contrat au signataire du client. */
+export interface SignatureRequestView {
+  signerName: string | null;
+  signerEmail: string;
+  status: SignatureRequestStatus;
+  sentAt: string;
+  expiresAt: string;
+  /** Première ouverture du lien par le client. */
+  openedAt: string | null;
+}
+
+/** Demande d'envoi pour signature (POST /api/admin/contracts/:id/send). */
+export interface SignatureRequestInput {
+  signerName: string | null;
+  signerEmail: string;
+  message: string | null;
 }
 
 // ---------------------------------------------------------------- Factures

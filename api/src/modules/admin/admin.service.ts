@@ -1,5 +1,5 @@
 import { activityCode, suggestActivityCode } from '../../../../shared/activity-code';
-import type { AdminTimesheetBoard, AdminTimesheetDetail, AdminTimesheetRow, Mission, TimesheetStatus, User } from '../../../../shared/types';
+import type { AdminTimesheetBoard, AdminTimesheetDetail, AdminTimesheetRow, Client, Mission, TimesheetStatus, User } from '../../../../shared/types';
 import { STATUS_LABELS } from '../../../../shared/types';
 import { workingDays } from '../../../../shared/holidays';
 import { submissionDeadline } from '../../../../shared/submission';
@@ -11,6 +11,7 @@ import { fail } from '../../core/errors';
 import type { Mail } from '../../core/mail';
 import { getTimesheetById, listActivities, parseWorkedHolidays } from '../timesheets/timesheets.repository';
 import { MISSIONS_TO_VALIDATE_SQL, VALIDATION_TTL, toTimesheet, validationRequestMail, type ServiceCtx } from '../timesheets/timesheets.service';
+import type { ClientCreate, MissionBody } from './admin.schemas';
 
 const LATE_STATUSES = new Set(['NON_COMMENCE', 'BROUILLON', 'REJETE']);
 
@@ -307,7 +308,9 @@ export async function getMission(db: D1Database, id: string): Promise<Mission> {
 }
 
 export async function ensureExists(db: D1Database, table: 'users' | 'clients', id: string, label: string): Promise<void> {
-  const row = await db.prepare(`SELECT 1 AS ok FROM ${table} WHERE id = ?`).bind(id).first();
+  // Un client archivé ne peut plus recevoir de nouvelle mission.
+  const archived = table === 'clients' ? ' AND archived_at IS NULL' : '';
+  const row = await db.prepare(`SELECT 1 AS ok FROM ${table} WHERE id = ?${archived}`).bind(id).first();
   if (!row) throw fail(400, `${label} introuvable`);
 }
 
@@ -332,6 +335,111 @@ export async function takenCodes(db: D1Database, missionId: string | null, excep
     .bind(missionId ?? '', exceptActivityId)
     .all<{ label: string; code: string | null }>();
   return results.map((r) => activityCode(r.code, r.label));
+}
+
+// ---------------------------------------------------------------- Clients
+
+export const CLIENT_COLUMNS = `id, name, siret, address, postal_code AS postalCode, city, representative_name AS representativeName,
+  representative_role AS representativeRole, contract_email AS contractEmail, vat_number AS vatNumber, invoice_email AS invoiceEmail`;
+
+/** Client complet à partir des champs saisis (absents → null). */
+export function toClient(id: string, b: ClientCreate): Client {
+  return {
+    id,
+    name: b.name,
+    siret: b.siret ?? null,
+    address: b.address ?? null,
+    postalCode: b.postalCode ?? null,
+    city: b.city ?? null,
+    representativeName: b.representativeName ?? null,
+    representativeRole: b.representativeRole ?? null,
+    contractEmail: b.contractEmail ?? null,
+    vatNumber: b.vatNumber ?? null,
+    invoiceEmail: b.invoiceEmail ?? null,
+  };
+}
+
+export function clientWrite(db: D1Database, cl: Client, insert: boolean): D1PreparedStatement {
+  const values = [cl.name, cl.siret, cl.address, cl.postalCode, cl.city, cl.representativeName, cl.representativeRole, cl.contractEmail, cl.vatNumber, cl.invoiceEmail];
+  return insert
+    ? db
+        .prepare(
+          `INSERT INTO clients (id, name, siret, address, postal_code, city, representative_name, representative_role, contract_email, vat_number, invoice_email)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(cl.id, ...values)
+    : db
+        .prepare(
+          `UPDATE clients SET name = ?, siret = ?, address = ?, postal_code = ?, city = ?, representative_name = ?, representative_role = ?,
+                  contract_email = ?, vat_number = ?, invoice_email = ? WHERE id = ?`,
+        )
+        .bind(...values, cl.id);
+}
+
+// ---------------------------------------------------------------- Utilisateurs
+
+export function userInsertStmt(db: D1Database, id: string, u: { email: string; name: string; role?: 'consultant' | 'admin'; qualification?: string | null }): D1PreparedStatement {
+  return db.prepare('INSERT INTO users (id, email, name, role, qualification) VALUES (?, ?, ?, ?, ?)').bind(id, u.email, u.name, u.role ?? 'consultant', u.qualification ?? null);
+}
+
+// ---------------------------------------------------------------- Missions
+
+interface MissionRules {
+  startDate: string;
+  endDate: string | null;
+  clientValidation: boolean;
+  validatorEmail: string | null;
+}
+
+/** Règles transverses d'une mission (après fusion pour un PATCH). */
+export function checkMission(m: MissionRules): void {
+  if (m.endDate && m.endDate < m.startDate) throw fail(400, 'La date de fin doit être postérieure à la date de début');
+  if (m.clientValidation && !m.validatorEmail) throw fail(400, 'Le nom et l’email du valideur sont requis si le contrat exige la validation client');
+}
+
+export const BILLING_FIELDS = ['purchaseOrder', 'onCallDailyRate', 'onCallHourlyRate', 'onCallNightPct', 'onCallWeekendPct'] as const;
+export const BILLING_COLUMNS = ['purchase_order', 'on_call_daily_rate', 'on_call_hourly_rate', 'on_call_night_pct', 'on_call_weekend_pct'];
+export const jsonOrNull = (v: unknown) => (v == null ? null : JSON.stringify(v));
+
+/**
+ * Instructions de création d'une mission et de ses activités, à exécuter dans un même `db.batch`
+ * (éventuellement avec la création du client et du consultant). Vérifie les règles avant de les produire.
+ */
+export async function missionInsertStmts(db: D1Database, id: string, consultantId: string, clientId: string, b: MissionBody): Promise<D1PreparedStatement[]> {
+  checkMission({ startDate: b.startDate, endDate: b.endDate ?? null, clientValidation: !!b.clientValidation, validatorEmail: b.validatorEmail ?? null });
+  const color = b.color ?? '#3B82F6';
+  const labels = b.activities?.length ? [...new Set(b.activities)] : ['Prestation'];
+  return [
+    db
+      .prepare(
+        `INSERT INTO missions (id, consultant_id, client_id, label, start_date, end_date, tjm, client_validation, validator_name, validator_email,
+                               weekend_policy, holiday_policy, worked_holidays, holiday_region, purpose, location, terms, payment_terms_days, on_call)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        consultantId,
+        clientId,
+        b.label,
+        b.startDate,
+        b.endDate ?? null,
+        b.tjm ?? null,
+        b.clientValidation ? 1 : 0,
+        b.validatorName ?? null,
+        b.validatorEmail ?? null,
+        b.weekendPolicy ?? null,
+        b.holidayPolicy ?? null,
+        jsonOrNull(b.workedHolidays),
+        b.holidayRegion ?? null,
+        b.purpose ?? null,
+        b.location ?? null,
+        b.terms ?? null,
+        b.paymentTermsDays ?? null,
+        b.onCall ? 1 : 0,
+      ),
+    db.prepare(`UPDATE missions SET ${BILLING_COLUMNS.map((col) => `${col} = ?`).join(', ')} WHERE id = ?`).bind(...BILLING_FIELDS.map((f) => b[f] ?? null), id),
+    ...(await codedActivities(db, null, labels)).map(({ label, code }) => newActivityStmt(db, id, label, color, code)),
+  ];
 }
 
 /** Codes attribués aux nouvelles activités d'une mission (uniques avec les absences et les activités existantes). */

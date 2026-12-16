@@ -7,6 +7,7 @@ import { nowIso } from '../../core/clock';
 import { newId, sha256 } from '../../core/crypto';
 import { fail } from '../../core/errors';
 import { loadCompany, loadInvoiceSettings } from '../settings/settings.repository';
+import { buildFacturXml, embedFacturX, isFacturXReady, type FacturXData } from './facturx';
 import { renderInvoicePdf, type InvoicePdfData } from './invoice.pdf';
 
 export interface InvoiceCtx {
@@ -92,9 +93,9 @@ async function computeLines(ctx: InvoiceCtx, m: MissionBilling, month: string) {
 const ALREADY_BILLED = `EXISTS (SELECT 1 FROM invoices i WHERE i.mission_id = m.id AND i.month = ?2 AND i.kind = 'FACTURE'
   AND NOT EXISTS (SELECT 1 FROM invoices a WHERE a.credited_invoice_id = i.id AND a.kind = 'AVOIR' AND a.status != 'BROUILLON'))`;
 
-/** Missions dont le CRA du mois est validé, avec jours ou astreinte, et pas encore facturées. */
-export async function billable(ctx: InvoiceCtx, month: string): Promise<BillableItem[]> {
-  const { results } = await ctx.db
+/** Missions dont le CRA du mois est validé, avec jours ou astreinte, et pas encore facturées (identifiants, par libellé). */
+export async function billableMissionIds(db: D1Database, month: string): Promise<string[]> {
+  const { results } = await db
     .prepare(
       `SELECT DISTINCT m.id FROM missions m JOIN timesheets t ON t.consultant_id = m.consultant_id AND t.month = ?2
        WHERE t.status IN ('VALIDE', 'CLOTURE')
@@ -105,8 +106,13 @@ export async function billable(ctx: InvoiceCtx, month: string): Promise<Billable
     )
     .bind(null, month)
     .all<{ id: string }>();
+  return results.map((r) => r.id);
+}
+
+/** Missions dont le CRA du mois est validé, avec jours ou astreinte, et pas encore facturées. */
+export async function billable(ctx: InvoiceCtx, month: string): Promise<BillableItem[]> {
   const items: BillableItem[] = [];
-  for (const { id } of results) {
+  for (const id of await billableMissionIds(ctx.db, month)) {
     const m = await missionBilling(ctx.db, id);
     const c = await computeLines(ctx, m, month);
     items.push({
@@ -196,8 +202,8 @@ async function requireRow(db: D1Database, id: string): Promise<InvoiceRow> {
 }
 
 interface Party {
-  seller: InvoicePdfData['seller'];
-  buyer: InvoicePdfData['buyer'];
+  seller: FacturXData['seller'];
+  buyer: FacturXData['buyer'];
   missing: string[];
 }
 
@@ -229,8 +235,15 @@ async function parties(db: D1Database, clientId: string, settings: InvoiceSettin
       vatNumber: company.vatNumber,
       iban: settings.iban,
       bic: settings.bic,
+      postal: { line: company.address, postcode: company.postalCode, city: company.city, country: 'FR' },
     },
-    buyer: { name: client?.name ?? '', address: buyerAddress, siren: (client?.siret ?? '').slice(0, 9), vatNumber: client?.vatNumber ?? '' },
+    buyer: {
+      name: client?.name ?? '',
+      address: buyerAddress,
+      siren: (client?.siret ?? '').slice(0, 9),
+      vatNumber: client?.vatNumber ?? '',
+      postal: { line: client?.address ?? '', postcode: client?.postalCode ?? '', city: client?.city ?? '', country: 'FR' },
+    },
     missing,
   };
 }
@@ -369,7 +382,7 @@ export async function issueInvoice(ctx: InvoiceCtx, bucket: R2Bucket, userId: st
       .bind(head.length + 1, head)
       .first<{ n: number | null }>();
     const number = invoiceNumber(prefix, year, (last?.n ?? 0) + 1);
-    const data: InvoicePdfData = {
+    const data: FacturXData = {
       kind: r.kind,
       number,
       issueDate: ctx.today,
@@ -388,7 +401,7 @@ export async function issueInvoice(ctx: InvoiceCtx, bucket: R2Bucket, userId: st
       latePenalty: settings.latePenalty,
       notes: r.notes,
     };
-    const pdf = await renderInvoicePdf(data);
+    const pdf = await renderInvoiceFile(data);
     const hash = await sha256(pdf);
     const key = `factures/${id}/${number}.pdf`;
     await bucket.put(key, pdf, { httpMetadata: { contentType: 'application/pdf' }, sha256: hash, customMetadata: { number } });
@@ -473,9 +486,27 @@ export async function invoicePdf(ctx: InvoiceCtx, bucket: R2Bucket, id: string):
   if (!r.number || !r.pdf_key) throw fail(409, 'Le PDF est disponible une fois la facture émise');
   const object = await bucket.get(r.pdf_key);
   if (object) return { body: object.body, filename: `${r.number}.pdf` };
-  const pdf = await renderInvoicePdf(JSON.parse(r.data_json) as InvoicePdfData);
+  const pdf = await renderInvoiceFile(JSON.parse(r.data_json) as InvoicePdfData);
   await bucket.put(r.pdf_key, pdf, { httpMetadata: { contentType: 'application/pdf' } });
   return { body: pdf, filename: `${r.number}.pdf` };
+}
+
+/**
+ * Fichier de la facture : PDF lisible, au format Factur-X (XML CII EN 16931 intégré) dès que les adresses structurées
+ * ont été figées à l'émission. Les factures émises avant la prise en charge de Factur-X restent des PDF simples.
+ */
+export async function renderInvoiceFile(d: InvoicePdfData): Promise<Uint8Array> {
+  const pdf = await renderInvoicePdf(d);
+  return isFacturXReady(d) ? embedFacturX(pdf, d, buildFacturXml(d)) : pdf;
+}
+
+/** XML Factur-X d'une facture émise (le même que celui intégré au PDF). */
+export async function invoiceXml(ctx: InvoiceCtx, id: string): Promise<{ xml: string; filename: string }> {
+  const r = await requireRow(ctx.db, id);
+  if (!r.number) throw fail(409, 'Le XML Factur-X est disponible une fois la facture émise');
+  const d = JSON.parse(r.data_json) as InvoicePdfData;
+  if (!isFacturXReady(d)) throw fail(409, 'Facture émise avant la prise en charge de Factur-X : seul le PDF est disponible');
+  return { xml: buildFacturXml(d), filename: `${r.number}-factur-x.xml` };
 }
 
 /** Journal des ventes (CSV Excel français) des factures et avoirs émis sur une année. */

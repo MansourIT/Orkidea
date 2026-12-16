@@ -6,7 +6,7 @@ import { filter, map } from 'rxjs';
 import { monthOf, todayInParis } from '@shared/dates';
 import { Api } from '../../core/api';
 
-export type AdminSection = 'cra' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
+export type AdminSection = 'a-faire' | 'cra' | 'consultants' | 'clients' | 'missions' | 'contrats' | 'factures' | 'parametres';
 
 interface NavItem {
   id: AdminSection;
@@ -16,7 +16,13 @@ interface NavItem {
 
 /** Menu de l'administration, regroupé par usage. L'adresse reste /admin?onglet=… (liens existants conservés). */
 export const ADMIN_NAV: { title: string; items: NavItem[] }[] = [
-  { title: 'Pilotage', items: [{ id: 'cra', label: 'CRA du mois', icon: 'lucideCalendarDays' }] },
+  {
+    title: 'Pilotage',
+    items: [
+      { id: 'a-faire', label: 'À faire', icon: 'lucideListChecks' },
+      { id: 'cra', label: 'CRA du mois', icon: 'lucideCalendarDays' },
+    ],
+  },
   {
     title: 'Référentiel',
     items: [
@@ -39,11 +45,12 @@ const ALL = ADMIN_NAV.flatMap((g) => g.items);
 export const isAdminSection = (s: string | null | undefined): s is AdminSection => ALL.some((i) => i.id === s);
 export const sectionLabel = (s: AdminSection) => ALL.find((i) => i.id === s)!.label;
 
-/** Section active d'après l'adresse : onglet de /admin, ou page de détail (facture, contrat, modèle). */
+/** Section active d'après l'adresse : onglet de /admin, ou page de détail (facture, contrat, modèle, dossier de mission). */
 export function sectionOf(url: string): AdminSection {
   const path = url.split(/[?#]/)[0];
   if (path.startsWith('/admin/factures/')) return 'factures';
   if (path.startsWith('/admin/contrats/') || path.startsWith('/admin/modeles/')) return 'contrats';
+  if (path.startsWith('/admin/missions/')) return 'missions';
   const onglet = new URLSearchParams(url.split('?')[1]?.split('#')[0] ?? '').get('onglet');
   return isAdminSection(onglet) ? onglet : 'cra';
 }
@@ -146,7 +153,7 @@ export class AdminLayout {
   );
   protected readonly active = computed(() => sectionOf(this.url()));
   protected readonly label = computed(() => sectionLabel(this.active()));
-  protected readonly detail = computed(() => /^\/admin\/(factures|contrats|modeles)\//.test(this.url()));
+  protected readonly detail = computed(() => /^\/admin\/(factures|contrats|modeles|missions)\//.test(this.url()));
 
   private readonly toClose = signal(0);
   private readonly overdue = signal(0);

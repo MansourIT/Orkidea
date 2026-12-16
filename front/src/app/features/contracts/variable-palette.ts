@@ -8,6 +8,10 @@ import { type ContractData, GROUP_LABELS, VARIABLES, type VariableDef, type Vari
   template: `
     <div class="flex h-full min-h-0 flex-col">
       <div class="border-b border-slate-200 p-2">
+        <p class="mb-1.5 flex flex-wrap gap-x-3 px-0.5 text-[10.5px] text-ink-soft">
+          <span><span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-orchid align-middle" aria-hidden="true"></span>utilisée dans le texte</span>
+          <span><span class="text-red-600">manquant</span> : bloque l’émission</span>
+        </p>
         <label for="palette-search" class="sr-only">Rechercher une variable</label>
         <input #search id="palette-search" type="search" class="input py-1.5 text-xs" placeholder="Rechercher une variable…" [value]="query()" (input)="query.set(search.value)" />
       </div>
@@ -30,7 +34,7 @@ import { type ContractData, GROUP_LABELS, VARIABLES, type VariableDef, type Vari
                 </span>
                 <span class="block truncate font-mono text-[10.5px] text-orchid-700">{{ v.boolean ? '#si ' : '' }}{{ v.key }}</span>
               </span>
-              <span class="max-w-[5.5rem] shrink-0 truncate text-[10.5px]" [class]="val.empty ? 'text-red-600' : 'text-ink-soft'">{{ val.empty ? 'vide' : val.text }}</span>
+              <span class="max-w-[5.5rem] shrink-0 truncate text-[10.5px]" [class]="blocking().has(v.key) ? 'font-medium text-red-600' : val.empty ? 'text-slate-400' : 'text-ink-soft'">{{ blocking().has(v.key) ? 'manquant' : val.empty ? 'vide' : val.text }}</span>
             </button>
           }
         } @empty {
@@ -45,6 +49,12 @@ export class VariablePalette {
   readonly data = input<ContractData>({});
   /** Variables déjà présentes dans le modèle. */
   readonly used = input<Set<string>>(new Set());
+  /**
+   * Variables vides qui bloquent l'émission (utilisées dans une partie affichée du texte).
+   * Une variable vide non utilisée, ou dans un paragraphe conditionnel masqué, reste en gris.
+   */
+  readonly missing = input<readonly string[]>([]);
+  protected readonly blocking = computed(() => new Set(this.missing()));
   readonly picked = output<VariableDef>();
 
   protected readonly query = signal('');

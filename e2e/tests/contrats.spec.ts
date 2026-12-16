@@ -7,6 +7,8 @@ test.describe('Modèles de contrat', () => {
   test('création depuis la démonstration, erreur bloquante, publication, comparaison, v2 en brouillon', async ({ page }) => {
     await page.goto('/admin?onglet=contrats&vue=modeles');
     await page.getByRole('button', { name: 'Nouveau modèle' }).first().click();
+    // Les trames de référence sont proposées par défaut : ce scénario part de la démonstration.
+    await page.getByRole('radio', { name: /Modèle de démonstration/ }).check();
     await page.getByLabel('Nom du modèle').fill('Régie e2e');
     await page.getByRole('button', { name: 'Créer et ouvrir' }).click();
     await page.waitForURL(/\/admin\/modeles\//);

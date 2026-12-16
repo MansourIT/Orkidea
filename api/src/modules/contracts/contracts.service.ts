@@ -10,6 +10,7 @@ import { fail } from '../../core/errors';
 import { getMission } from '../admin/admin.service';
 import { loadCompany } from '../settings/settings.repository';
 import { renderContractPdf } from './contract.pdf';
+import { closeSignatureRequestsStmt, lastSignatureRequest } from './signature.repository';
 
 interface ContractRow {
   id: string;
@@ -17,6 +18,8 @@ interface ContractRow {
   status: ContractStatus;
   mission_id: string;
   mission_label: string;
+  client_id: string;
+  consultant_id: string;
   client: string;
   consultant: string;
   template_id: string;
@@ -38,7 +41,7 @@ interface ContractRow {
 }
 
 const SELECT = `
-  SELECT c.*, m.label AS mission_label, cl.name AS client, u.name AS consultant,
+  SELECT c.*, m.label AS mission_label, m.client_id, m.consultant_id, cl.name AS client, u.name AS consultant,
          t.id AS template_id, t.name AS template_name, v.version AS template_version, v.body AS template_body
   FROM contracts c
   JOIN missions m ON m.id = c.mission_id JOIN clients cl ON cl.id = m.client_id JOIN users u ON u.id = m.consultant_id
@@ -117,6 +120,8 @@ export async function getContract(db: D1Database, id: string): Promise<ContractD
     signedPdfSha256: r.signed_pdf_sha256,
     cancelReason: r.cancel_reason,
     events,
+    signature: await lastSignatureRequest(db, id),
+    parties: { clientId: r.client_id, consultantId: r.consultant_id },
   };
 }
 
@@ -251,6 +256,7 @@ export async function cancelContract(db: D1Database, userId: string, id: string,
   const [res] = await db.batch([
     db.prepare(`UPDATE contracts SET status = 'ANNULE', cancel_reason = ?, updated_at = ? WHERE id = ? AND status = ?`).bind(reason, now, id, r.status),
     db.prepare(`INSERT INTO contract_events (id, contract_id, action, actor, comment, created_at) SELECT ?, ?, 'ANNULATION', ?, ?, ? WHERE changes() > 0`).bind(newId(), id, userId, reason, now),
+    closeSignatureRequestsStmt(db, id, 'ANNULE'),
   ]);
   if (!res.meta.changes) throw fail(409, 'Le contrat a changé entre-temps. Rechargez la page.');
 }
@@ -297,6 +303,7 @@ export async function uploadSigned(db: D1Database, bucket: R2Bucket, userId: str
       .prepare(`UPDATE contracts SET status = 'SIGNE', signed_pdf_key = ?, signed_pdf_sha256 = ?, signed_on = ?, sent_at = COALESCE(sent_at, ?), updated_at = ? WHERE id = ?`)
       .bind(key, hash, signedOn, now, now, id),
     eventStmt(db, id, 'SIGNATURE', userId, replacing ? `PDF signé remplacé (signé le ${frDate(signedOn)})` : `Signé le ${frDate(signedOn)}`),
+    closeSignatureRequestsStmt(db, id, 'SIGNE'),
   ]);
 }
 

@@ -145,3 +145,18 @@ invoiceRoutes.openapi(
     return new Response(body, { headers: { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${filename}"`, 'cache-control': 'private, no-store' } });
   },
 );
+
+invoiceRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/{id}/factur-x.xml',
+    tags: ['Factures'],
+    summary: 'XML Factur-X (CII, profil EN 16931) de la facture émise, identique à celui intégré au PDF',
+    request: { params: IdParam },
+    responses: { 200: { description: 'XML', content: { 'application/xml': { schema: z.string() } } }, 409: ok('Pas encore émise, ou émise avant Factur-X') },
+  }),
+  async (c) => {
+    const { xml, filename } = await svc.invoiceXml(await ctx(c), c.req.valid('param').id);
+    return new Response(xml, { headers: { 'content-type': 'application/xml; charset=utf-8', 'content-disposition': `attachment; filename="${filename}"`, 'cache-control': 'private, no-store' } });
+  },
+);

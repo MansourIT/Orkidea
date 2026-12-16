@@ -7,6 +7,7 @@ import { CONTRACT_STATUS_LABELS, type ContractDetail, type ContractSummary } fro
 import { Api, apiError } from '../../core/api';
 import { ContractActions } from './contract-actions';
 import { EVENT_LABELS, STATUS_CLASSES } from './contract-page';
+import { signatureStatusText } from './signature-request-form';
 
 /** Panneau de suivi d'un contrat : fichiers, prochaines actions, historique. Se ferme avec `true` si le contrat a changé. */
 @Component({
@@ -40,6 +41,7 @@ import { EVENT_LABELS, STATUS_CLASSES } from './contract-page';
             @if (c.signedOn) { <dt class="text-ink-soft">Signé le</dt><dd>{{ date(c.signedOn) }}</dd> }
             @if (c.cancelReason) { <dt class="text-ink-soft">Motif d’annulation</dt><dd>{{ c.cancelReason }}</dd> }
           </dl>
+          @if (c.signature && c.status === 'ENVOYE') { <p class="rounded-lg bg-orchid-50 px-3 py-2 text-xs text-ink">{{ signatureText(c.signature) }}</p> }
 
           @if (c.number) {
             <section aria-labelledby="fichiers-titre">
@@ -83,9 +85,10 @@ import { EVENT_LABELS, STATUS_CLASSES } from './contract-page';
           @if (c.status === 'BROUILLON') {
             <a [routerLink]="['/admin/contrats', c.id]" class="btn-primary text-sm" (click)="ref.close(changed)">Relire et émettre</a>
           } @else if (c.status === 'EMIS') {
-            <button type="button" class="btn-secondary text-sm" (click)="uploadSigned(c)">Déposer signé</button>
-            <button type="button" class="btn-primary text-sm" (click)="markSent(c)"><ng-icon name="lucideSend" size="14" aria-hidden="true" /> Marquer envoyé</button>
+            <button type="button" class="btn-ghost text-sm" (click)="markSent(c)" title="Contrat transmis par un autre moyen">Marquer envoyé</button>
+            <button type="button" class="btn-primary text-sm" (click)="send(c)"><ng-icon name="lucideSend" size="14" aria-hidden="true" /> Envoyer pour signature</button>
           } @else if (c.status === 'ENVOYE') {
+            <button type="button" class="btn-secondary text-sm" (click)="send(c)">Relancer</button>
             <button type="button" class="btn-primary text-sm" (click)="uploadSigned(c)">Déposer le PDF signé</button>
           } @else if (c.status === 'SIGNE') {
             <button type="button" class="btn-ghost text-sm" (click)="uploadSigned(c)">Remplacer le PDF signé</button>
@@ -108,6 +111,7 @@ export class ContractDrawer implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected changed = false;
 
+  protected readonly signatureText = signatureStatusText;
   protected readonly date = (iso: string) => frDate(iso.slice(0, 10));
   protected readonly dateTime = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' });
   protected readonly pdfUrl = (c: ContractDetail) => this.api.contractPdfUrl(c.id);
@@ -136,6 +140,10 @@ export class ContractDrawer implements OnInit {
 
   markSent(c: ContractDetail): Promise<void> {
     return this.run(this.actions.markSent(c));
+  }
+
+  send(c: ContractDetail): Promise<void> {
+    return this.run(this.actions.send(c));
   }
 
   uploadSigned(c: ContractDetail): Promise<void> {

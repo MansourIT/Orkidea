@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import type { ContractDetail, ContractSummary } from '@shared/types';
 import { Api } from '../../core/api';
 import { Confirm } from '../../ui/confirm-dialog';
+import { SendContractDialog, type SendContractData } from './send-contract-dialog';
 import { SignedUploadDialog, type SignedUploadData } from './signed-upload-dialog';
 
 /** Actions de suivi communes à la page du contrat et au panneau de la liste. Renvoient le contrat à jour, ou null si abandon. */
@@ -22,6 +23,12 @@ export class ContractActions {
     });
     if (comment === null || comment === undefined) return null;
     return this.api.markContractSent(c.id, comment.trim() || undefined);
+  }
+
+  /** Envoi ou relance par email au signataire du client. */
+  async send(c: ContractDetail): Promise<ContractDetail | null> {
+    const ref = this.dialog.open<ContractDetail, SendContractData>(SendContractDialog, { data: { contract: c }, ariaLabel: 'Envoyer le contrat pour signature' });
+    return (await firstValueFrom(ref.closed)) ?? null;
   }
 
   async uploadSigned(c: ContractSummary): Promise<ContractDetail | null> {

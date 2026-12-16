@@ -97,7 +97,7 @@ export const slug = (s: string) =>
       <!-- Éditeur : variables | texte | aperçu -->
       <div class="card grid overflow-hidden lg:h-[calc(100dvh-13rem)] lg:min-h-[32rem] lg:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]">
         <aside class="max-h-72 border-b border-slate-200 bg-slate-50/60 lg:max-h-none lg:border-b-0 lg:border-r" aria-label="Variables">
-          <app-variable-palette [data]="data()" [used]="used()" (picked)="insertVariable($event)" />
+          <app-variable-palette [data]="data()" [used]="used()" [missing]="missing()" (picked)="insertVariable($event)" />
         </aside>
         <section class="flex h-[60dvh] min-h-0 flex-col border-b border-slate-200 lg:h-auto lg:border-b-0 lg:border-r" aria-label="Texte du modèle">
           <app-template-source class="min-h-0 flex-1" [(value)]="source" [readonly]="t.archived" (variableRequested)="palette().focusSearch()" (saveRequested)="save()" />

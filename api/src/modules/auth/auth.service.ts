@@ -4,6 +4,15 @@ import { randomToken, sha256 } from '../../core/crypto';
 
 export const SESSION_TTL = 30 * DAY;
 export const LOGIN_TTL = 15 * 60_000;
+/** Lien d'invitation (premier accès d'un consultant) : plus long qu'un lien de connexion, toujours à usage unique. */
+export const INVITATION_TTL = 7 * DAY;
+
+/** Jeton de premier accès pour un compte actif (invitation envoyée par l'administration). */
+export async function createInvitationToken(db: D1Database, userId: string): Promise<string> {
+  const token = randomToken();
+  await db.prepare('INSERT INTO login_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), userId, isoIn(INVITATION_TTL)).run();
+  return token;
+}
 /** Au-delà de ce nombre de liens valides non utilisés, on n'en envoie plus (anti-bombardement). */
 export const MAX_PENDING_LOGIN_LINKS = 3;
 
@@ -49,10 +58,10 @@ export async function consumeLoginToken(db: D1Database, token: string): Promise<
     .first<User>();
   if (!user) return null;
   const session = randomToken();
-  await db
-    .prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?, ?, ?)')
-    .bind(await sha256(session), user.id, isoIn(SESSION_TTL))
-    .run();
+  await db.batch([
+    db.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(session), user.id, isoIn(SESSION_TTL)),
+    db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').bind(now, user.id),
+  ]);
   return { session, user };
 }
 

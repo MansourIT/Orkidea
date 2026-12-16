@@ -1,4 +1,5 @@
 import {
+  lucideArchive,
   lucideBriefcase,
   lucideBuilding2,
   lucideCalendar,
@@ -14,6 +15,10 @@ import {
   lucideGripVertical,
   lucideInfo,
   lucideLayoutGrid,
+  lucideHourglass,
+  lucideCircleDashed,
+  lucideUserCheck,
+  lucideListChecks,
   lucideLoaderCircle,
   lucideChevronDown,
   lucideChevronUp,
@@ -38,6 +43,7 @@ import {
 
 /** Icônes Lucide utilisées dans l'application (enregistrées une fois, tree-shaking des autres). */
 export const APP_ICONS = {
+  lucideArchive,
   lucideBriefcase,
   lucideBuilding2,
   lucideCalendar,
@@ -53,6 +59,10 @@ export const APP_ICONS = {
   lucideGripVertical,
   lucideInfo,
   lucideLayoutGrid,
+  lucideHourglass,
+  lucideCircleDashed,
+  lucideUserCheck,
+  lucideListChecks,
   lucideLoaderCircle,
   lucideChevronDown,
   lucideChevronUp,

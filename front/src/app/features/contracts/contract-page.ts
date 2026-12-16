@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, si
 import { RouterLink } from '@angular/router';
 import { NgIcon } from '@ng-icons/core';
 import { frDate } from '@shared/dates';
-import { VARIABLES, type VariableDef, type VariableGroup, diffStats, lineDiff, parseMarkdown, parseTemplate, renderTemplate } from '@shared/contrats';
+import { VARIABLES, type VariableDef, diffStats, lineDiff, parseMarkdown, parseTemplate, renderTemplate } from '@shared/contrats';
 import { CONTRACT_STATUS_LABELS, type ContractDetail, type ContractEventAction, type ContractStatus } from '@shared/types';
 import { Api, apiError } from '../../core/api';
 import type { HasUnsavedChanges } from '../../core/unsaved-changes.guard';
@@ -13,17 +13,10 @@ import { TemplateSource } from './template-source';
 import { ContractActions } from './contract-actions';
 import { TextDiffDialog, type TextDiffData } from './text-diff-dialog';
 import { VariablePalette } from './variable-palette';
+import { MissingFieldsForm } from './missing-fields-form';
+import { signatureStatusText } from './signature-request-form';
 
 const VARS = new Map(VARIABLES.map((v) => [v.key, v]));
-
-/** Onglet d'administration où se complète chaque groupe de données. */
-const FIX_TAB: Record<VariableGroup, { tab: string; label: string }> = {
-  societe: { tab: 'parametres', label: 'Paramètres › Société' },
-  client: { tab: 'clients', label: 'Fiche client' },
-  consultant: { tab: 'consultants', label: 'Consultants' },
-  mission: { tab: 'missions', label: 'Mission' },
-  contrat: { tab: 'contrats', label: 'Contrat' },
-};
 
 export const STATUS_CLASSES: Record<ContractStatus, string> = {
   BROUILLON: 'bg-slate-100 text-slate-700',
@@ -45,7 +38,7 @@ export const EVENT_LABELS: Record<ContractEventAction, string> = {
 /** Contrat d'une mission : relecture et ajustement du brouillon, émission, puis consultation du contrat figé. */
 @Component({
   selector: 'app-contract-page',
-  imports: [RouterLink, NgIcon, TemplateSource, VariablePalette, ContractPreview],
+  imports: [RouterLink, NgIcon, TemplateSource, VariablePalette, ContractPreview, MissingFieldsForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
   template: `
@@ -83,8 +76,10 @@ export const EVENT_LABELS: Record<ContractEventAction, string> = {
             }
             @if (c.status === 'EMIS') {
               <button type="button" class="btn-secondary py-1.5 text-sm" (click)="uploadSigned()">Déposer le PDF signé</button>
-              <button type="button" class="btn-primary py-1.5 text-sm" (click)="markSent()"><ng-icon name="lucideSend" size="14" aria-hidden="true" /> Marquer envoyé</button>
+              <button type="button" class="btn-ghost py-1.5 text-sm" (click)="markSent()" title="Contrat transmis par un autre moyen">Marquer envoyé</button>
+              <button type="button" class="btn-primary py-1.5 text-sm" (click)="send()"><ng-icon name="lucideSend" size="14" aria-hidden="true" /> Envoyer pour signature</button>
             } @else if (c.status === 'ENVOYE') {
+              <button type="button" class="btn-secondary py-1.5 text-sm" (click)="send()">Relancer</button>
               <button type="button" class="btn-primary py-1.5 text-sm" (click)="uploadSigned()"><ng-icon name="lucideCircleCheck" size="14" aria-hidden="true" /> Déposer le PDF signé</button>
             } @else if (c.status === 'SIGNE') {
               <button type="button" class="btn-ghost py-1.5 text-sm" (click)="uploadSigned()">Remplacer le PDF signé</button>
@@ -96,6 +91,7 @@ export const EVENT_LABELS: Record<ContractEventAction, string> = {
 
       @if (error()) { <div class="alert-error mb-3 whitespace-pre-line" role="alert">{{ error() }}</div> }
       @if (c.status === 'ANNULE') { <div class="alert-error mb-3" role="status">Contrat annulé : {{ c.cancelReason }}</div> }
+      @if (c.status === 'ENVOYE' && c.signature; as s) { <div class="alert-info mb-3 text-sm" role="status">{{ signatureText(s) }}</div> }
 
       @if (c.status === 'BROUILLON') {
         <!-- Contrôles avant émission -->
@@ -107,17 +103,9 @@ export const EVENT_LABELS: Record<ContractEventAction, string> = {
               @if (errors().length) {
                 <p class="flex items-center gap-2 text-sm font-medium text-red-700"><ng-icon name="lucideCircleAlert" size="16" aria-hidden="true" /> {{ errors().length }} erreur{{ errors().length > 1 ? 's' : '' }} dans le texte (voir sous l’éditeur).</p>
               }
-              @if (missingGroups().length) {
-                <p class="text-sm font-medium text-ink">Données à compléter avant l’émission :</p>
-                <ul class="mt-1 space-y-1 text-sm">
-                  @for (g of missingGroups(); track g.group) {
-                    <li class="flex flex-wrap items-baseline gap-x-2">
-                      <span class="text-ink-soft">{{ g.fix.label }} :</span> <span>{{ g.labels.join(', ') }}</span>
-                      <a class="text-xs font-medium text-orchid hover:underline" routerLink="/admin" [queryParams]="{ onglet: g.fix.tab }" target="_blank">Compléter ↗</a>
-                    </li>
-                  }
-                </ul>
-                <button type="button" class="btn-ghost mt-1 px-2 py-1 text-xs" (click)="reload()" [disabled]="busy()"><ng-icon name="lucideRotateCcw" size="12" aria-hidden="true" /> Actualiser les données</button>
+              @if (missing().length) {
+                <!-- Saisie sur place : chaque valeur est enregistrée dans sa fiche (client, mission, consultant), puis le contrat est relu. -->
+                <app-missing-fields-form [missing]="missing()" [ids]="fixIds()" (saved)="reload()" />
               }
             }
           </div>
@@ -136,7 +124,7 @@ export const EVENT_LABELS: Record<ContractEventAction, string> = {
 
         <div class="card grid overflow-hidden lg:h-[calc(100dvh-16rem)] lg:min-h-[32rem] lg:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]">
           <aside class="max-h-72 border-b border-slate-200 bg-slate-50/60 lg:max-h-none lg:border-b-0 lg:border-r" aria-label="Variables">
-            <app-variable-palette [data]="c.data" [used]="used()" (picked)="insertVariable($event)" />
+            <app-variable-palette [data]="c.data" [used]="used()" [missing]="missing()" (picked)="insertVariable($event)" />
           </aside>
           <section class="flex h-[60dvh] min-h-0 flex-col border-b border-slate-200 lg:h-auto lg:border-b-0 lg:border-r" aria-label="Texte du contrat">
             <app-template-source class="min-h-0 flex-1" label="Texte du contrat" [(value)]="source" (variableRequested)="palette().focusSearch()" (saveRequested)="save()" />
@@ -206,6 +194,7 @@ export class ContractPage implements OnInit, HasUnsavedChanges {
 
   readonly id = input.required<string>();
   protected readonly statusLabels = CONTRACT_STATUS_LABELS;
+  protected readonly signatureText = signatureStatusText;
   protected readonly statusClasses = STATUS_CLASSES;
   protected readonly eventLabels = EVENT_LABELS;
   protected readonly palette = viewChild.required(VariablePalette);
@@ -229,15 +218,10 @@ export class ContractPage implements OnInit, HasUnsavedChanges {
   protected readonly ready = computed(() => !this.errors().length && !this.missing().length);
   protected readonly adjustments = computed(() => diffStats(lineDiff(this.contract()?.templateBody ?? '', this.source())));
 
-  /** Données manquantes regroupées par écran où les compléter. */
-  protected readonly missingGroups = computed(() => {
-    const groups = new Map<VariableGroup, string[]>();
-    for (const key of this.missing()) {
-      const v = VARS.get(key);
-      if (!v) continue;
-      groups.set(v.group, [...(groups.get(v.group) ?? []), v.label]);
-    }
-    return [...groups].map(([group, labels]) => ({ group, labels, fix: FIX_TAB[group] }));
+  /** Fiches où enregistrer les informations manquantes saisies sur place. */
+  protected readonly fixIds = computed(() => {
+    const c = this.contract()!;
+    return { missionId: c.mission.id, clientId: c.parties.clientId, consultantId: c.parties.consultantId };
   });
 
   protected readonly pdfUrl = computed(() => this.api.contractPdfUrl(this.id()));
@@ -320,6 +304,10 @@ export class ContractPage implements OnInit, HasUnsavedChanges {
 
   async markSent(): Promise<void> {
     await this.run(this.actions.markSent(this.contract()!));
+  }
+
+  async send(): Promise<void> {
+    await this.run(this.actions.send(this.contract()!));
   }
 
   async uploadSigned(): Promise<void> {

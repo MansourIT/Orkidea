@@ -53,7 +53,7 @@ import { downloadMarkdown, slug } from './template-editor-page';
           <li class="card flex flex-col items-center gap-3 p-10 text-center sm:col-span-2 xl:col-span-3">
             <ng-icon name="lucideFileText" size="28" class="text-orchid" aria-hidden="true" />
             <p class="font-semibold">Aucun modèle de contrat</p>
-            <p class="max-w-md text-sm text-ink-soft">Partez du modèle de démonstration ou importez votre contrat type au format .md.</p>
+            <p class="max-w-md text-sm text-ink-soft">Partez d’une trame de référence Orkidea, du modèle de démonstration, ou importez votre contrat type au format .md.</p>
             <button type="button" class="btn-primary" (click)="create()"><ng-icon name="lucidePlus" size="16" aria-hidden="true" /> Créer un modèle</button>
           </li>
         }

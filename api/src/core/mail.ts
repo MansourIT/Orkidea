@@ -6,6 +6,8 @@ export interface Mail {
   toName?: string;
   subject: string;
   html: string;
+  /** Adresse de réponse (ex. l'administrateur qui envoie un contrat). */
+  replyTo?: { email: string; name?: string };
 }
 
 /**
@@ -31,6 +33,7 @@ export async function sendMail(env: Bindings, mail: Mail): Promise<void> {
       to: [{ email: mail.to, name: mail.toName }],
       subject: mail.subject,
       htmlContent: mail.html,
+      ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
     }),
   });
   if (!res.ok) {

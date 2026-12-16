@@ -1,8 +1,31 @@
 import { createRoute } from '@hono/zod-openapi';
 import { fail } from '../../core/errors';
-import { DateSchema, IdSchema, jsonBody, newRouter, ok, z } from '../../core/router';
+import { sendInBackground } from '../../core/mail';
+import { DateSchema, EmailSchema, IdSchema, jsonBody, newRouter, ok, z } from '../../core/router';
 import { requireAdmin, requireUser } from '../auth/auth.middleware';
 import * as svc from './contracts.service';
+import { publicContractPdf, requestSignature } from './signature.service';
+import { invitationAfterSignature } from '../mission-workflow/access.service';
+
+/** Lien personnel du signataire du client (sans compte) : PDF du contrat émis. */
+export const publicContractRoutes = newRouter();
+
+publicContractRoutes.openapi(
+  createRoute({
+    method: 'get',
+    path: '/{token}',
+    tags: ['Signature client'],
+    summary: 'PDF du contrat à signer',
+    request: { params: z.object({ token: z.string().min(10).max(200) }) },
+    responses: { 200: { description: 'PDF', content: { 'application/pdf': { schema: z.string() } } }, 404: ok('Lien invalide'), 410: ok('Lien expiré, remplacé ou contrat annulé') },
+  }),
+  async (c) => {
+    const { body, filename } = await publicContractPdf(c.env.DB, c.env.CONTRACTS, c.req.valid('param').token);
+    return new Response(body, {
+      headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${filename}"`, 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' },
+    });
+  },
+);
 
 /** Contrats de prestation générés depuis les missions. Réservé à l'administration. */
 export const contractRoutes = newRouter();
@@ -135,6 +158,38 @@ contractRoutes.openapi(
   },
 );
 
+contractRoutes.openapi(
+  createRoute({
+    method: 'post',
+    path: '/{id}/send',
+    tags: ['Contrats'],
+    summary: 'Envoi (ou relance) au signataire du client, avec un lien personnel vers le PDF',
+    description: 'Le salarié porté ne signe pas le contrat commercial : le destinataire est le signataire du client. Une relance remplace le lien précédent.',
+    request: {
+      params: IdParam,
+      body: jsonBody(
+        z.object({
+          signerName: z.string().trim().max(120).nullable().optional(),
+          signerEmail: EmailSchema,
+          message: z.string().trim().max(2000).nullable().optional(),
+        }),
+      ),
+    },
+    responses: { 200: ok('Envoyé'), 409: ok('Pas émis, ou déjà signé / annulé') },
+  }),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const b = c.req.valid('json');
+    const mail = await requestSignature(c.env.DB, c.env.APP_URL, c.get('user'), id, {
+      signerName: b.signerName || null,
+      signerEmail: b.signerEmail,
+      message: b.message || null,
+    });
+    sendInBackground(c, mail, 'contrat à signer');
+    return c.json(await svc.getContract(c.env.DB, id), 200);
+  },
+);
+
 /** Dépôt du PDF signé : corps brut application/pdf, date de signature en paramètre (?signedOn=YYYY-MM-DD). */
 contractRoutes.openapi(
   createRoute({
@@ -152,6 +207,9 @@ contractRoutes.openapi(
     if (length > svc.MAX_SIGNED_PDF) throw fail(413, 'Fichier trop volumineux (10 Mo au plus)');
     const pdf = new Uint8Array(await c.req.arrayBuffer());
     await svc.uploadSigned(c.env.DB, c.env.CONTRACTS, c.get('user').id, id, pdf, c.req.valid('query').signedOn);
+    // Invitation du consultant programmée « à la signature » : elle part maintenant.
+    const invitation = await invitationAfterSignature(c.env.DB, c.env.APP_URL, c.get('user'), id);
+    if (invitation) sendInBackground(c, invitation, 'invitation consultant');
     return c.json(await svc.getContract(c.env.DB, id), 200);
   },
 );

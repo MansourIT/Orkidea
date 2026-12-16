@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import type { MissionDossier, TodoItem } from '@shared/suivi';
 import type {
   Activity,
   AdminTimesheetBoard,
@@ -21,7 +22,12 @@ import type {
   Intervention,
   OnCallDay,
   Mission,
+  MissionDossierCreated,
+  MissionDossierInput,
+  MissionDraft,
+  MissionDraftSummary,
   PublicValidationView,
+  SignatureRequestInput,
   Timesheet,
   TimesheetEvent,
   TimesheetSummary,
@@ -106,6 +112,9 @@ export class Api {
   clients = () => this.get<Client[]>('/api/admin/clients');
   createClient = (body: ClientInput) => this.send<{ id: string }>('POST', '/api/admin/clients', body);
   updateClient = (id: string, body: Partial<ClientInput>) => this.send<Client>('PATCH', `/api/admin/clients/${id}`, body);
+  archiveClient = (id: string) => this.send<{ ok: true }>('POST', `/api/admin/clients/${id}/archive`);
+  archivedClients = () => this.get<Client[]>('/api/admin/clients?archived=1');
+  restoreClient = (id: string) => this.send<{ ok: true }>('POST', `/api/admin/clients/${id}/restore`);
   updateActivity = (id: string, body: { label?: string; code?: string; color?: string; active?: boolean }) =>
     this.send<{ id: string; label: string; code: string; color: string; active: boolean }>('PATCH', `/api/admin/activities/${id}`, body);
   missions = () => this.get<Mission[]>('/api/admin/missions');
@@ -113,6 +122,18 @@ export class Api {
     this.send<{ id: string }>('POST', '/api/admin/missions', body);
   updateMission = (id: string, body: Partial<MissionInput> & { active?: boolean; color?: string; addActivities?: string[] }) =>
     this.send<Mission>('PATCH', `/api/admin/missions/${id}`, body);
+  // Suivi des missions
+  todo = () => this.get<TodoItem[]>('/api/admin/mission-workflow/todo');
+  missionDossier = (id: string) => this.get<MissionDossier>(`/api/admin/mission-workflow/missions/${id}`);
+  inviteConsultant = (missionId: string, when: 'maintenant' | 'signature') =>
+    this.send<MissionDossier>('POST', `/api/admin/mission-workflow/missions/${missionId}/invite`, { when });
+
+  // Assistant « Nouvelle mission »
+  createDossier = (body: MissionDossierInput) => this.send<MissionDossierCreated>('POST', '/api/admin/mission-workflow/dossiers', body);
+  missionDrafts = () => this.get<MissionDraftSummary[]>('/api/admin/mission-workflow/drafts');
+  missionDraft = <T>(id: string) => this.get<MissionDraft<T>>(`/api/admin/mission-workflow/drafts/${id}`);
+  saveMissionDraft = (id: string, body: { title: string; step: number; data: unknown }) => this.send<MissionDraftSummary>('PUT', `/api/admin/mission-workflow/drafts/${id}`, body);
+  deleteMissionDraft = (id: string) => firstValueFrom(this.http.delete<{ ok: true }>(`/api/admin/mission-workflow/drafts/${id}`));
   settings = () => this.get<AppSettings>('/api/admin/settings');
   saveSettings = (s: AppSettings) => this.send<AppSettings>('PUT', '/api/admin/settings', s);
   // Modèles de contrat
@@ -139,6 +160,8 @@ export class Api {
   contractDraftPdfUrl = (id: string) => `/api/admin/contracts/${id}/draft.pdf`;
   contractSignedPdfUrl = (id: string) => `/api/admin/contracts/${id}/signed.pdf`;
   markContractSent = (id: string, comment?: string) => this.send<ContractDetail>('POST', `/api/admin/contracts/${id}/sent`, { comment });
+  /** Envoi (ou relance) au signataire du client, avec un lien personnel vers le PDF. */
+  sendContract = (id: string, body: SignatureRequestInput) => this.send<ContractDetail>('POST', `/api/admin/contracts/${id}/send`, body);
   uploadSignedContract = (id: string, file: Blob, signedOn: string) =>
     firstValueFrom(this.http.put<ContractDetail>(`/api/admin/contracts/${id}/signed`, file, { params: { signedOn }, headers: { 'content-type': 'application/pdf' } }));
 
@@ -157,6 +180,8 @@ export class Api {
   markInvoicePaid = (id: string, paidOn: string) => this.send<InvoiceDetail>('POST', `/api/admin/invoices/${id}/paid`, { paidOn });
   createCreditNote = (id: string) => this.send<{ id: string }>('POST', `/api/admin/invoices/${id}/credit-note`);
   invoicePdfUrl = (id: string) => `/api/admin/invoices/${id}/pdf`;
+  /** XML Factur-X (CII EN 16931), identique à celui intégré au PDF. */
+  invoiceXmlUrl = (id: string) => `/api/admin/invoices/${id}/factur-x.xml`;
   salesJournalUrl = (year: string) => `/api/admin/invoices/journal?year=${year}`;
 
   company = () => this.get<CompanySettings>('/api/admin/company');

@@ -3,10 +3,12 @@ import { Overlay } from '@angular/cdk/overlay';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { NgIcon } from '@ng-icons/core';
-import type { AdminUser, Client, Mission } from '@shared/types';
+import { RouterLink } from '@angular/router';
+import type { AdminUser, Client, Mission, MissionDraftSummary } from '@shared/types';
 import type { AppSettings } from '@shared/settings';
 import { todayInParis } from '@shared/dates';
 import { Api, apiError } from '../../core/api';
+import { Confirm } from '../../ui/confirm-dialog';
 import { Segmented, type SegmentOption } from '../../ui/segmented';
 import { MissionDrawer, type MissionDrawerData } from './mission-drawer';
 
@@ -30,7 +32,7 @@ export function daysToEnd(m: Mission, today: string): number | null {
 /** Missions : compteurs, recherche et filtres, tableau, création / modification dans un panneau latéral. */
 @Component({
   selector: 'app-admin-missions',
-  imports: [NgIcon, DatePipe, Segmented],
+  imports: [NgIcon, DatePipe, Segmented, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Compteurs -->
@@ -57,8 +59,23 @@ export function daysToEnd(m: Mission, today: string): number | null {
         @for (c of clients(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
       </select>
       <app-segmented label="Missions affichées" [options]="scopes" [value]="scope()" (valueChange)="scope.set($event)" />
-      <button type="button" class="btn-primary ml-auto" (click)="open(null)"><ng-icon name="lucidePlus" size="16" aria-hidden="true" /> Nouvelle mission</button>
+      <a class="btn-primary ml-auto" routerLink="/admin/nouvelle-mission"><ng-icon name="lucidePlus" size="16" aria-hidden="true" /> Nouvelle mission</a>
     </div>
+
+    @if (drafts().length) {
+      <section class="alert-info mt-4" aria-labelledby="brouillons-mission">
+        <h3 id="brouillons-mission" class="text-sm font-semibold">Missions en cours de création</h3>
+        <ul class="mt-2 space-y-1.5">
+          @for (d of drafts(); track d.id) {
+            <li class="flex flex-wrap items-center gap-2 text-sm">
+              <span class="min-w-0 flex-1 truncate">{{ d.title }} <span class="text-ink-soft">· étape {{ d.step + 1 }} · {{ d.updatedAt | date: 'dd/MM à HH:mm' }}</span></span>
+              <a class="btn-secondary px-3 py-1 text-xs" routerLink="/admin/nouvelle-mission" [queryParams]="{ brouillon: d.id }">Reprendre</a>
+              <button type="button" class="btn-ghost px-3 py-1 text-xs" (click)="discardDraft(d)">Abandonner</button>
+            </li>
+          }
+        </ul>
+      </section>
+    }
 
     @if (error()) { <div class="alert-error mt-4" role="alert">{{ error() }}</div> }
 
@@ -99,7 +116,8 @@ export function daysToEnd(m: Mission, today: string): number | null {
                 <p class="text-xs text-ink">{{ activeLabels(m) }}</p>
                 @if (rules(m); as r) { <p class="mt-1 text-[11px] text-orchid-700">{{ r }}</p> }
               </td>
-              <td class="px-4 py-3 text-right" (click)="$event.stopPropagation()">
+              <td class="whitespace-nowrap px-4 py-3 text-right" (click)="$event.stopPropagation()">
+                <a class="btn-ghost px-3 py-1.5 text-xs" [routerLink]="['/admin/missions', m.id]" (click)="$event.stopPropagation()" [attr.aria-label]="'Dossier de ' + m.label"><ng-icon name="lucideListChecks" size="14" aria-hidden="true" /> Dossier</a>
                 <button type="button" class="btn-ghost px-3 py-1.5 text-xs" (click)="open(m)" [attr.aria-label]="'Modifier ' + m.label"><ng-icon name="lucidePencil" size="14" aria-hidden="true" /> Modifier</button>
               </td>
             </tr>
@@ -123,6 +141,7 @@ export function daysToEnd(m: Mission, today: string): number | null {
               @if (m.clientValidation) { <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Validation client</span> }
             </p>
           </button>
+          <a class="mt-1 inline-flex items-center gap-1 px-1 text-xs font-medium text-orchid hover:underline" [routerLink]="['/admin/missions', m.id]"><ng-icon name="lucideListChecks" size="12" aria-hidden="true" /> Dossier de la mission</a>
         </li>
       } @empty {
         <li class="card p-8 text-center text-sm text-ink-soft">{{ loaded() ? 'Aucune mission ne correspond.' : 'Chargement…' }}</li>
@@ -133,6 +152,7 @@ export function daysToEnd(m: Mission, today: string): number | null {
 export class AdminMissions implements OnInit {
   private readonly api = inject(Api);
   private readonly dialog = inject(Dialog);
+  private readonly confirm = inject(Confirm);
   private readonly overlay = inject(Overlay);
 
   protected readonly scopes = SCOPES;
@@ -140,6 +160,8 @@ export class AdminMissions implements OnInit {
   protected readonly missions = signal<Mission[]>([]);
   protected readonly consultants = signal<AdminUser[]>([]);
   protected readonly clients = signal<Client[]>([]);
+  /** Brouillons de l'assistant « Nouvelle mission ». */
+  protected readonly drafts = signal<MissionDraftSummary[]>([]);
   private readonly settings = signal<AppSettings | null>(null);
   protected readonly loaded = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -178,6 +200,8 @@ export class AdminMissions implements OnInit {
   }
 
   private async load(): Promise<void> {
+    // Les brouillons sont secondaires : leur échec ne bloque pas la liste des missions.
+    this.api.missionDrafts().then((d) => this.drafts.set(d), () => this.drafts.set([]));
     try {
       const [missions, users, clients, settings] = await Promise.all([this.api.missions(), this.api.users(), this.api.clients(), this.api.settings()]);
       this.missions.set(missions);
@@ -185,6 +209,22 @@ export class AdminMissions implements OnInit {
       this.clients.set(clients);
       this.settings.set(settings);
       this.loaded.set(true);
+    } catch (err) {
+      this.error.set(apiError(err).error);
+    }
+  }
+
+  protected async discardDraft(d: MissionDraftSummary): Promise<void> {
+    const ok = await this.confirm.ask({
+      title: 'Abandonner ce brouillon ?',
+      message: `« ${d.title} » sera supprimé. Rien n’a encore été créé : ni mission, ni client, ni consultant.`,
+      confirmLabel: 'Abandonner',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      await this.api.deleteMissionDraft(d.id);
+      this.drafts.update((list) => list.filter((x) => x.id !== d.id));
     } catch (err) {
       this.error.set(apiError(err).error);
     }

@@ -39,6 +39,13 @@ export const routes: Routes = [
       },
       { path: 'tableau-de-bord', title: T('Tableau de bord'), loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage) },
       {
+        // Avant 'admin' : l'assistant occupe toute la largeur, sans le menu d'administration.
+        path: 'admin/nouvelle-mission',
+        title: T('Nouvelle mission'),
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/mission-wizard/mission-wizard-page').then((m) => m.MissionWizardPage),
+      },
+      {
         path: 'admin',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/admin/admin-layout').then((m) => m.AdminLayout),
@@ -57,6 +64,11 @@ export const routes: Routes = [
             title: T('Modèle de contrat'),
             canDeactivate: [unsavedChangesGuard],
             loadComponent: () => import('./features/contracts/template-editor-page').then((m) => m.TemplateEditorPage),
+          },
+          {
+            path: 'missions/:id',
+            title: T('Dossier de mission'),
+            loadComponent: () => import('./features/mission-dossier/mission-dossier-page').then((m) => m.MissionDossierPage),
           },
           {
             path: 'contrats/:id',
