@@ -76,7 +76,8 @@ test.describe('Contrats générés', () => {
     await expect(page.getByRole('heading', { name: 'Contrat en brouillon' })).toBeVisible();
 
     // Fiche société incomplète : émission impossible, lien vers Paramètres.
-    await expect(page.getByText('Données à compléter avant l’émission')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /à compléter avant d’émettre/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Compléter dans Paramètres/ })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Émettre le contrat' })).toBeDisabled();
     const company = {
       legalName: 'Orkidea', legalForm: 'SASU', capital: '1 000 €', siret: '98765432100019', rcs: 'Paris 987 654 321', vatNumber: '',
@@ -84,7 +85,7 @@ test.describe('Contrats générés', () => {
       financialGuarantee: 'Garantie n° 123, Banque X', contractNumberPrefix: 'CS',
     };
     expect((await page.request.put('/api/admin/company', { data: company })).ok()).toBe(true);
-    await page.getByRole('button', { name: 'Actualiser les données' }).click();
+    await page.getByRole('button', { name: 'Actualiser', exact: true }).click();
     await expect(page.getByText('Prêt à émettre')).toBeVisible();
 
     // Ajustement d'une clause, visible dans l'aperçu et compté comme écart au modèle.
